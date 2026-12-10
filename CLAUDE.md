@@ -37,8 +37,8 @@ claude-code-workbench-ja/
     └── evals/                 #   主要スキルの期待挙動シナリオ
 ```
 
-現在のプラグインは marketplace.json に登録された11個（pipeline・cli-bridge・agent-review-panel・adoption-review・model-setup・
-feedback-rules・learning-coach・task-band・agent-flow・unstuck・watch-kit）。agent-flow・unstuck は上流を無改変で同梱している。
+現在のプラグインは marketplace.json に登録された12個（pipeline・cli-bridge・agent-review-panel・adoption-review・model-setup・
+feedback-rules・learning-coach・task-band・agent-flow・unstuck・usage-review・watch-kit）。agent-flow・unstuck は上流を無改変で同梱している。
 
 ---
 

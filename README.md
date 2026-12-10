@@ -41,6 +41,7 @@ Claude Code をより快適に使うためのプラグイン・テンプレー�
 | [task-band](plugins/task-band/) | プロンプトの上に、タスクの進捗と task-pipeline のフェーズ・承認待ちを1行で出す mod（トークン0） | `/task-band` | あり |
 | [agent-flow](plugins/agent-flow/) | サブエージェントの木をペインに出す mod（上流を無改変で同梱） | `/flow` | あり（観測のみ） |
 | [unstuck](plugins/unstuck/) | 堂々巡りを検知して知らせ、1キーで抜け出す mod（上流を無改変で同梱） | `/unstuck` | あり |
+| [usage-review](plugins/usage-review/) | Claude Code・Codex のログからトークン消費とセッション傾向を集計し、出典つきの改善策を出す。目的と制約に合う既存ツール（本体 `/usage`・ccusage・codeburn・prism 等）も選ぶ | `/usage-review` | なし |
 | [watch-kit](plugins/watch-kit/) | task-band・agent-flow・unstuck を1回で入れるバンドル | — | — |
 
 ## このリポジトリが持たないもの
@@ -57,6 +58,7 @@ Claude Code をより快適に使うためのプラグイン・テンプレー�
 | 作る→検査→直すの反復 | [sdsrss/loop_eng](https://github.com/sdsrss/loop_eng)・本体の `/goal` |
 | PR の作成から CI の修正まで | 公式 `commit-commands`・本体の `/autofix-pr` |
 | 古くなった指示の整理 | 本体の `/doctor`・`/doctor prompt-audit` |
+| トークンの金額集計・上限のペース表示 | 本体の `/usage`・[ccusage](https://github.com/ccusage/ccusage)（選び方は usage-review） |
 
 ## その他のディレクトリ
 
