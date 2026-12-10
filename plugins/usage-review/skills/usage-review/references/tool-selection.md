@@ -1,56 +1,78 @@
-# 道具の選び方 — 目的と制約から既存の本体機能・OSS を選ぶ
+# 道具の選び方 — 目的と制約から本体機能・既存ツールを選ぶ
 
-**確認日: 2026-12-10**。スター数・最終更新は事実として載せるが、採用理由にはしない。
-確認日から90日を過ぎていたら、SKILL.md の Step 1 に従って候補を引き直す（この分野は月単位で入れ替わる）。
+**確認日: 2026-12-10**。この分野は週単位で新顔が出て、主力ツールも月に何度も数え方を直している。
+**確認日から30日を過ぎていたら**、SKILL.md の Step 1 に従って候補を引き直す。
+スター数・最終更新は事実として載せるが、採用理由にはしない。ツールが自分で報告する「節約額」は鵜呑みにしない
+（出力圧縮フック rtk は自己計測で99.8%節約と出したが、対照比較では低 effort でコストが +7.6%（p=0.004）だった。
+JetBrains AI blog 2026-07、一次ページは未取得で検索要約経由）。
 
 ## 目次
 
 - 判断の順序
 - 早見表（目的 × 対象）
+- 経路ごとの使い方（このスキルが読むもの）
 - 候補の詳細
 - 制約で外れるもの
 
 ## 判断の順序
 
-1. **本体で足りるか** — Claude Code だけが対象なら `/usage`（コスト・モデル別・キャッシュ率・プラン利用の内訳と推奨。`f` で適用）、
-   `/insights`（直近の使い方の摩擦と CLAUDE.md 提案を HTML に出す）、`/context`（文脈の内訳）。インストール不要なので最初に勧める。
-   Codex は `/status` で今のセッションのトークンが見える
-2. **目的は1つに絞れるか** — 「金額を知りたい」「上限に当たるペースを知りたい」「無駄を減らしたい」「チームで見たい」で道具が違う
-3. **制約** — インストール可否（npm・pip）、ネットワーク可否、OS（macOS 専用アプリがある）、テレメトリを許すか
-4. **どれも入れられない・横断で無駄を見たい** — このスキル同梱の `scripts/analyze_sessions.py`（標準ライブラリのみ・ネットワーク不使用）
+1. **本体で足りるか** — Claude Code だけが対象なら `/usage` が、キャッシュミスと推定原因・TTL、スキル/サブエージェント/プラグイン/MCP 別の内訳、
+   利用の10%以上に関わる行動への推奨（`f` で適用）まで出す（v2.1.251〜2.1.305 で順次追加）。`/insights` は働き方の摩擦の HTML レポート。
+   Codex の本体は `/status`・`/usage` で数字を出すが、診断・推奨は無い（[Claude Code costs](https://code.claude.com/docs/en/costs)、
+   [Codex slash commands](https://developers.openai.com/codex/cli/slash-commands)）
+2. **目的を1つに絞る** — 金額／上限のペース／無駄を見つけて直す／チームで継続監視
+3. **制約** — インストール（npx を含む）してよいか、ネットワーク送信を許すか、OS、ライセンス（社内利用か再配布か）
+4. **インストールできない** → このスキル同梱の `scripts/analyze_sessions.py`（標準ライブラリのみ・送信なし）
 
 ## 早見表（目的 × 対象）
 
-| 目的 | Claude Code だけ | Codex だけ | 両方・横断 |
+| 目的 | Claude Code だけ | Codex だけ・両方 | インストール不可 |
 |---|---|---|---|
-| 金額・日次/月次の集計 | `/usage` → 足りなければ ccusage | ccusage | **ccusage**（`--by-agent --json`）／TUI が欲しければ tokscale |
-| 上限に当たるペース（5時間枠・burn rate） | Claude-Code-Usage-Monitor・`/usage` | CodexBar（macOS） | CodexBar（macOS）・codeburn の `quota` |
-| 無駄の検出と改善案 | **`/insights`** → 深掘りは **prism**（`advise`） | codexray（未成熟。試用扱い） | **codeburn `optimize`**／入れられなければ同梱スクリプト |
-| セッション単位の失敗・やり直しの追跡 | prism（`replay`・retry/edit-revert 検出） | 同梱スクリプト（同一コマンド反復・失敗率） | agentsight（eBPF。要 sudo） |
-| チーム・組織で継続監視 | Claude Code の OpenTelemetry → Grafana 等 | Codex の `[otel]` 設定 → 同左 | 両方の OTel を同じバックエンドへ |
-| インストール不可・オフライン | 本体コマンド＋同梱スクリプト | 同梱スクリプト | 同梱スクリプト |
+| 金額の集計 | `/usage` → ccusage | **ccusage**（`ccusage codex`・`--json`） | 同梱スクリプト（トークン数まで。金額は出さない） |
+| 上限に当たるペース | `/usage`・Claude-Code-Usage-Monitor | Codex `/status`・CodexBar（macOS） | 本体コマンドのみ |
+| 無駄を見つけて直す | **`/usage` の推奨** → codeburn `optimize` | **codeburn `optimize`**（設定検査は Claude 側のみ）＋ **optimAIzr**（Codex の適用と前後比較も持つ） | **同梱スクリプト**（Codex の設定差分はこのスキルだけが出す） |
+| 直したあと効いたか | codeburn（適用後の実測）・optimAIzr `results` | optimAIzr `results --since` | 同梱スクリプト `--compare-at` |
+| 個別セッションの深掘り | agentsview・agent-session-inspector | agentsview・agent-session-inspector | 同梱スクリプト（上位セッション） |
+| チーム・組織で継続監視 | Claude Code の OpenTelemetry・Analytics API | Codex の `[otel]`・Usage Insights（管理者） | — |
+
+## 経路ごとの使い方（このスキルが読むもの）
+
+| 経路 | 実行するもの | 読むところ |
+|---|---|---|
+| A. Node 22.15+ があり、導入の承認が取れた | `npx codeburn optimize --format json`、`npx codeburn export -f json` | `optimize` の findings と `summary`（measured と estimated を区別）。`export` は `schema` が `codeburn.export.v3` であることを確かめ、違えば読まずに経路 C へ |
+| B. 両方を使い、修正の適用と効果測定まで任せたい | `npx optimaizr`（Node 20.11+）、適用後は `optimaizr results` | テキスト出力の findings（clear waste / likely / up to）。JSON の出力は確認できていない |
+| C. インストール不可・送信不可 | `python3 scripts/analyze_sessions.py` | JSON 全体。Codex の設定差分と、両エージェントの並置はどの経路でもこれで出す |
+
+経路 A・B でも、Codex の AGENTS.md・`config.toml` への処方は既存ツールが出さないので、C のスクリプトの `config` と
+`codex` の集計を併せて読む。
 
 ## 候補の詳細
 
-| 名前 | 対象 | 無駄の検出 | 導入 | ネットワーク・送信 | 注意 |
+| 名前 | 対象 | 無駄の検出・提案 | 導入 | 送信・ライセンス | 注意 |
 |---|---|---|---|---|---|
-| 本体 `/usage`・`/insights`・`/context` | Claude Code | `/usage` のキャッシュミスと TTL・スキル/サブエージェント/プラグイン/MCP 別の内訳・推奨（`f` で適用）、`/insights` の摩擦分析と CLAUDE.md 提案 | 不要 | `/insights` の分析はモデルを使う | Codex は見ない。[Manage costs effectively](https://code.claude.com/docs/en/costs) |
-| [ccusage](https://github.com/ccusage/ccusage)（MIT・約1.98万★） | Claude Code・Codex ほか約20 | なし（数と金額のみ） | `npx ccusage@latest` | 価格を LiteLLM から取得（`--offline` あり）。1日1回の匿名 ping（`DO_NOT_TRACK=1` で停止） | `--json`・`--since`・`--breakdown`・`--instances` |
-| [codeburn](https://github.com/getagentseal/codeburn)（MIT・約1.2万★） | 約40ツール | **あり** — 毎ターン再読込・node_modules 等の読込・未使用 MCP/スキル・平均の2倍超のセッション・モデル既定 | `npx codeburn`（Node 22.15+） | 価格取得。デスクトップ/トレイ版は匿名レポートが既定オン | `optimize --apply` は CLAUDE.md・MCP 設定を書き換える（バックアップと undo あり）。`guard` で金額上限フック |
-| [prism](https://github.com/jakeefr/prism)（MIT・21★） | Claude Code | **あり（最も細かい）** — CLAUDE.md 再読込コスト・retry/edit-revert・連続失敗・対話コマンドのハング・圧縮での欠落・ルール無視 | `pipx install prism-cc`（Python 3.11+） | なし | 利用者が少ない。`advise --apply` は確認後に書き換え |
-| [codexray](https://github.com/dimitriachziger/codexray)（MIT・0★） | Codex | あり — 重複・巨大なツール出力、保持され続ける大きな文脈。20件中3件以上で AGENTS.md 案を出す | git clone ＋ `npm link`（Node 22/24） | なし | コミット数が少なく実績がない。**試用止まり** |
-| [tokscale](https://github.com/junhoyeo/tokscale)（約6千★） | 40以上 | なし | `npx tokscale@latest` | 価格取得。`submit` でリーダーボードへ送信（ログイン時のみ） | ライセンス表記が MIT + AGPL-3.0。社用では確認してから |
-| [Claude-Code-Usage-Monitor](https://github.com/Maciek-roboblog/Claude-Code-Usage-Monitor)（MIT・約8.8千★） | Claude Code | なし（ペース予測・警告） | `uv tool install claude-monitor` | 既定はローカル | Codex は未対応（将来予定と記載） |
-| [CodexBar](https://github.com/steipete/CodexBar)（約2.4万★） | Codex・Claude Code | なし | macOS アプリ | — | README は未精読。macOS 以外では使えない |
-| [agentsight](https://github.com/eunomia-bpf/agentsight)（MIT・約820★） | 多数（システムレベル） | 一部（retry・重い呼び出し） | `cargo install agentsight` | `--otel` は任意 | 記録に sudo が要り、**プロンプト本文も取り込む**。監査向け |
-| [sniffly](https://github.com/chiphuyen/sniffly)（MIT・約1.3千★） | Claude Code | トークンではなくエラー分析 | `uv tool install sniffly` | 共有は任意でアップロード | 最終更新 2025-08。新しいログ形式に追随しているか未確認 |
-| OpenTelemetry | Claude Code・Codex | なし（指標の送出） | 環境変数・`config.toml` | 自前のバックエンドへ送る | 個人の改善より**継続監視**向け。[Claude Code の監視](https://code.claude.com/docs/en/monitoring-usage) |
+| 本体 `/usage`・`/insights`・`/context` | Claude Code | **あり**（上記） | 不要 | `/insights` は実行にトークンを使う | 過去24時間/7日・その端末の履歴のみ |
+| [codeburn](https://github.com/getagentseal/codeburn)（MIT・約1.2万★） | 約40ツール | **あり** — `unused-mcp`・`read-edit-ratio`・`build-folder-reads`・`bash-output-cap` 等。A〜F の採点、`--apply` と適用後の実測（worked/partial/no-effect） | `npx codeburn`（Node 22.15+） | 価格取得あり。デスクトップ版は匿名レポートが既定オン | **設定の検査は `~/.claude/` だけ**（[docs/optimize.md](https://github.com/getagentseal/codeburn/blob/main/docs/optimize.md)）。Codex のキャッシュを約3.7倍に数えた不具合（#1380）、圧縮ログ331件の取りこぼし（#1923）は修正済み |
+| [optimAIzr](https://github.com/blendbunjaku/optimaizr)（MIT・約260★） | Claude Code・Codex・opencode | **あり** — 金額と確度つき。`apply`/`undo`、`results`（前後比較）、`cases`、`verify` | `npx optimaizr`（Node 20.11+） | 送信なしと明記。`verify` だけ自分の API に送る | 新しい（v0.8 が 2026-10）。`apply` はエージェントの設定を書き換える（`"manageSettings": false` で止まる） |
+| [ccusage](https://github.com/ccusage/ccusage)（MIT・約2万★） | 約20エージェント | なし（数と金額） | `npx ccusage@latest` | 1日1回の匿名 ping（`DO_NOT_TRACK=1`・`--offline` で停止） | Codex のサブエージェント再生で最大91倍に数えた不具合（#950）など、fork/spawn まわりの修正が続いている |
+| [agent-session-inspector](https://github.com/kishanmundha/agent-session-inspector)（MIT・7★） | 6エージェント | あり — retry ループ・失敗・読み直し・ノイズの多いコマンド・巨大な MCP 応答をセッションの健康スコアに | `npx agent-session-inspector` | 送信なしと明記 | 利用者が少ない |
+| [reread](https://github.com/tecyfyai/reread)（MIT・0★） | Claude Code・Codex ほか | キャッシュの読み直しに特化 | `npx reread-cli`（`--json`） | 送信なし | 実績が無い |
+| [agentsview](https://github.com/kenn-io/agentsview)（MIT・約6.7千★） | 20以上 | なし（閲覧・検索・集計） | `curl \| bash` か brew。常駐＋Web UI | テレメトリは既定オフ | `report stats --format json`（`schema_version: 1`） |
+| [Token Meter](https://github.com/splunk/token-meter)（MIT・約160★） | 8エージェント | 一部 — 使われないツール定義・スキル・MCP | Python 標準ライブラリのみ | 送信なし・loopback | 無導入に近い。未使用の可視化まで |
+| [Token Optimizer](https://github.com/alexgreensh/token-optimizer)（約3.3千★） | Claude Code・Codex ほか | あり — 監査と月額の推定、品質採点 | Claude Code プラグイン | 送信なしと明記 | **ライセンスが PolyForm Noncommercial（非 OSI）**。既定で文脈を圧縮する介入型 |
+| [tokscale](https://github.com/junhoyeo/tokscale)（約6千★） | 40以上 | なし | `npx tokscale@latest` | `submit` で送信（ログイン時のみ） | ライセンス表記に AGPL-3.0 を含む |
+| [Claude-Code-Usage-Monitor](https://github.com/Maciek-roboblog/Claude-Code-Usage-Monitor)（MIT・約8.8千★） | Claude Code | なし（ペース予測） | `uv tool install claude-monitor` | ローカル | 最終更新 2026-07 |
+| [CodexBar](https://github.com/steipete/CodexBar)（約2.4万★） | Codex・Claude Code | なし | macOS アプリ | — | macOS 専用 |
+| [cost-xray](https://github.com/tigerless-labs/cost-xray)（MIT・約5.4千★） | 両方 | 一部 — システムプロンプト・ツール定義・MCP の実コスト | プロキシを常駐、Codex はローカル CA | 送信なし | 記録は導入後のみ。ログ読みでは見えない要求時の内訳が取れる |
+| OpenTelemetry | 両方 | なし（指標の送出） | 環境変数・`config.toml` | 自前のバックエンドへ | 継続監視向け。導入前の過去分は無い |
+
+**更新が止まっている・扱いを下げたもの**: prism（最終更新 2026-06、Claude Code の深掘りは細かいが保守が不明）、
+sniffly（2025-08 以降更新なし）、codexray（dimitriachziger、Codex のみ・利用実績なし）。選ばない。
 
 ## 制約で外れるもの
 
-- **インストール不可（社用 PC 等）** → 本体コマンドと同梱スクリプトだけ。npx も「インストール」に当たる環境が多い
-- **テレメトリ・外部送信を許さない** → ccusage は `DO_NOT_TRACK=1`＋`--offline`、codeburn はデスクトップ版を避ける、tokscale は `submit` しない。
-  prism・codexray・同梱スクリプトは送信しない
-- **プロンプト本文を外に出せない** → agentsight の記録と sniffly の共有は使わない
-- **Windows** → CodexBar（macOS）・agentsight の記録（Linux eBPF）は外れる
-- **ログを書き換える自動適用を許さない** → codeburn `optimize` と prism `advise` は `--apply` なしで提案だけ使う
+- **インストール不可（社用 PC 等）** → 本体コマンドと同梱スクリプト。npx も「インストール」に当たる環境が多い。Python だけ使えるなら Token Meter も候補
+- **テレメトリ・外部送信を許さない** → ccusage は `DO_NOT_TRACK=1`＋`--offline`、codeburn はデスクトップ版を避ける、tokscale は `submit` しない
+- **プロンプト本文を外に出せない** → 本文を読まない設計のもの（codeburn・optimAIzr・同梱スクリプト）を選ぶ
+- **商用・再配布** → Token Optimizer（PolyForm Noncommercial）・tokscale（AGPL を含む表記）はライセンスを確認してから
+- **設定の自動書き換えを許さない** → codeburn `--apply`・optimAIzr `apply` を使わず、提案だけ読む
+- **Windows** → CodexBar（macOS）は外れる

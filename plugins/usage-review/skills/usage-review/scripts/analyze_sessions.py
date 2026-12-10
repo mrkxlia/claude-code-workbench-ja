@@ -13,6 +13,7 @@
   python3 analyze_sessions.py                     # 直近30日・両方
   python3 analyze_sessions.py --days 7 --agent codex
   python3 analyze_sessions.py --project myrepo --format text
+  python3 analyze_sessions.py --compare-at 2026-12-01 --days 7   # 変更日の前後7日を比べる
 """
 from __future__ import annotations
 
@@ -129,6 +130,7 @@ def new_session(agent, sid, path):
         "cache_misses": 0,
         "cache_misses_after_idle": 0,
         "cache_ttl": collections.Counter(),
+        "cache_miss_reasons": collections.Counter(),
         "peak_context": 0,
         "peak_context_ratio": None,
         "reads": collections.Counter(),
@@ -174,11 +176,19 @@ def claude_roots(override):
     return roots
 
 
-def parse_claude_file(path, since, seen):
+def in_window(ts, since, until):
+    if ts is None:
+        return True
+    return not ((since is not None and ts < since) or (until is not None and ts >= until))
+
+
+def parse_claude_file(path, since, seen, fmt, until=None):
     """1ファイルを読む。返り値は session のリスト（親と、旧形式で混ざったサイドチェーン）。
 
-    seen は全ファイル共通の (message.id, requestId) 集合。再開で履歴が別ファイルへコピーされても二重に数えない
+    seen は全ファイル共通の message.id の集合。再開で履歴が別ファイルへコピーされても二重に数えない
     （ストリーミングで1応答が同じファイルの複数行に分かれるものは、ファイル内で各値の最大を取ってまとめる）。
+    requestId は鍵に含めない。requestId の無い行で行ごとに別の鍵になり、2〜3倍に数える不具合が
+    他ツールで報告されている（ccusage#1837）。message.id が無い行だけ uuid で代用する。
     """
     is_sub_file = path.parent.name == "subagents"
     sid = path.stem if not is_sub_file else f"{path.parent.parent.name}/{path.stem}"
@@ -192,7 +202,9 @@ def parse_claude_file(path, since, seen):
 
     for d in iter_jsonl(path):
         ts = parse_ts(d.get("timestamp"))
-        if ts is not None and since is not None and ts < since:
+        if isinstance(d.get("version"), str):
+            fmt["claude_versions"][d["version"]] += 1
+        if not in_window(ts, since, until):
             continue
         s = main
         if d.get("isSidechain") is True and not is_sub_file:
@@ -218,8 +230,13 @@ def parse_claude_file(path, since, seen):
             model = msg.get("model") if isinstance(msg.get("model"), str) else "unknown"
             if model == "<synthetic>":
                 continue
-            key = (msg.get("id") or d.get("uuid"), d.get("requestId"))
+            key = msg.get("id") or d.get("uuid")
             u = D(msg.get("usage"))
+            if not u:
+                fmt["claude_assistant_without_usage"] += 1
+            reason = D(msg.get("diagnostics")).get("cache_miss_reason")
+            if isinstance(reason, str) and key not in st(s)["msgs"]:
+                s["cache_miss_reasons"][reason] += 1
             msgs = st(s)["msgs"]
             if key not in msgs:
                 msgs[key] = [ts, model, {}]
@@ -273,7 +290,7 @@ def parse_claude_file(path, since, seen):
             continue
         rows = sorted(((ts, m, u) for key, (ts, m, u) in st(s)["msgs"].items() if key not in seen),
                       key=lambda r: r[0] or dt.datetime.min.replace(tzinfo=dt.timezone.utc))
-        seen.update(k for k in st(s)["msgs"] if k[0] is not None)
+        seen.update(k for k in st(s)["msgs"] if k is not None)
         prev_ctx, prev_ts = 0, None
         for ts, model, u in rows:
             inp, cw = num(u.get("input_tokens")), num(u.get("cache_creation_input_tokens"))
@@ -291,18 +308,22 @@ def parse_claude_file(path, since, seen):
                 s["cache_ttl"]["1h"] += 1
             elif num(cc.get("ephemeral_5m_input_tokens")):
                 s["cache_ttl"]["5m"] += 1
-            # 直前の文脈の大半を読めず、書き直している = キャッシュミス（圧縮直後は文脈が縮むので該当しない）
+            # 直前の文脈の大半を読めず、書き直している = キャッシュミス（圧縮直後は文脈が縮むので該当しない）。
+            # 本体が記録した diagnostics.cache_miss_reason があるセッションでは、そちらを正とする（下で置き換える）
             if prev_ctx >= CACHE_MISS_MIN_CONTEXT and cr < prev_ctx * 0.5 and cw >= prev_ctx * 0.5:
                 s["cache_misses"] += 1
                 if ts and prev_ts and (ts - prev_ts).total_seconds() > IDLE_SECONDS:
                     s["cache_misses_after_idle"] += 1
             prev_ctx, prev_ts = ctx, ts or prev_ts
+        if s["cache_miss_reasons"]:
+            s["cache_misses"] = sum(s["cache_miss_reasons"].values())
+            s["cache_miss_source"] = "diagnostics"
         if s["requests"] or s["user_prompts"]:
             out.append(s)
     return out
 
 
-def load_claude(roots, since, unreadable):
+def load_claude(roots, since, unreadable, fmt, until=None):
     out = []
     seen = set()
     files = []
@@ -312,7 +333,7 @@ def load_claude(roots, since, unreadable):
     files.sort(key=lambda p: p.stat().st_mtime)  # 古いファイルを先に読み、コピー元の側で数える
     for p in files:
         try:
-            out += parse_claude_file(p, since, seen)
+            out += parse_claude_file(p, since, seen, fmt, until)
         except Exception as e:  # 1ファイルの破損で全体を止めない
             unreadable.append(f"{p}: {type(e).__name__}")
     return out
@@ -408,11 +429,16 @@ def add_codex_usage(s, model, u):
     s["peak_context"] = max(s["peak_context"], inp)
 
 
+# RolloutItemWire のタグ（openai/codex codex-rs/history/src/rollout_payload.rs、2026-12-10 取得）。
+# これ以外の type は形式が変わった兆候として件数を出す
+CODEX_KNOWN_TYPES = {"session_meta", "dynamic_tools_updated", "response_item", "inter_agent_communication",
+                     "inter_agent_communication_metadata", "compacted", "turn_context", "token_usage_record",
+                     "world_state", "retained_context", "security_risk_score", "event_msg", "realtime_item"}
 SHELL_TOOLS = ("shell", "exec_command", "container.exec", "shell_command")
 READ_CMD_RE = re.compile(r"^(?:cat|sed -n \S+|head(?: -n ?\d+)?|tail(?: -n ?\d+)?|nl -ba)\s+(\S+)$")
 
 
-def parse_codex_file(path, since, skipped):
+def parse_codex_file(path, since, skipped, seen_responses, fmt, until=None):
     s = new_session("codex", path.name.split(".")[0], path)
     model = "unknown"
     prev_total = collections.Counter()
@@ -429,12 +455,16 @@ def parse_codex_file(path, since, skipped):
         ts = parse_ts(d.get("timestamp"))
         typ = d.get("type")
         p = D(d.get("payload"))
-        in_range = not (since and ts and ts < since)
+        in_range = in_window(ts, since, until)
         ptype = p.get("type")
+        if typ not in CODEX_KNOWN_TYPES:
+            fmt["codex_unknown_types"][str(typ)] += 1
         if typ == "session_meta":
             s["session_id"] = p.get("id") or p.get("session_id") or s["session_id"]
             if isinstance(p.get("cwd"), str):
                 s["project"] = p["cwd"]
+            if isinstance(p.get("cli_version"), str):
+                fmt["codex_cli_versions"][p["cli_version"]] += 1
             s["branch"] = D(p.get("git")).get("branch") or s["branch"]
             src = p.get("source")
             # SessionSource は lowercase の外部タグ: サブエージェントは {"subagent": ...}
@@ -449,6 +479,13 @@ def parse_codex_file(path, since, skipped):
                 s["efforts"][p["effort"]] += 1
             continue
         if typ == "token_usage_record":
+            rid = p.get("response_id")
+            if isinstance(rid, str) and rid in seen_responses:
+                # fork・サブエージェントの rollout に親の記録が再生されたもの。全ファイルで1回だけ数える
+                fmt["codex_replayed_records"] += 1
+                continue
+            if isinstance(rid, str):
+                seen_responses.add(rid)
             if in_range and isinstance(p.get("usage"), dict):
                 if not records and isinstance(p.get("thread_token_usage"), dict):
                     first_thread = (p["thread_token_usage"], p["usage"])
@@ -551,7 +588,7 @@ def parse_codex_file(path, since, skipped):
     return s if (s["requests"] or s["user_prompts"]) else None
 
 
-def load_codex(root, since, skipped, unreadable):
+def load_codex(root, since, skipped, unreadable, fmt, until=None):
     files = {}
     for sub in ("sessions", "archived_sessions"):
         d = root / sub
@@ -566,9 +603,11 @@ def load_codex(root, since, skipped, unreadable):
                     (cur.suffix == p.suffix and p.stat().st_mtime > cur.stat().st_mtime):
                 files[key] = p
     by_id = {}
-    for p in files.values():
+    seen_responses = set()
+    # 古いファイル（親）を先に読み、後から作られた fork・サブエージェントの再生分を重複として落とす
+    for p in sorted(files.values(), key=lambda x: x.stat().st_mtime):
         try:
-            s = parse_codex_file(p, since, skipped)
+            s = parse_codex_file(p, since, skipped, seen_responses, fmt, until)
         except Exception as e:  # 1ファイルの破損で全体を止めない
             unreadable.append(f"{p}: {type(e).__name__}")
             continue
@@ -613,8 +652,10 @@ def config_snapshot(cwd, codex_dir):
     if toml.is_file():
         txt = toml.read_text(encoding="utf-8", errors="replace")
         snap["mcp_servers"]["codex"] = sorted(set(re.findall(r"^\[mcp_servers\.([^\].]+)\]", txt, re.M)))
-        snap["codex_config_keys"] = sorted(set(re.findall(
-            r"^(model[a-z_]*|tool_output_token_limit|project_doc_max_bytes)\s*=", txt, re.M)))
+        # 改善策の差分を作るため、トークンに効くキーは値まで読む（トップレベルの単純な代入だけ）
+        snap["codex_config"] = dict(re.findall(
+            r"^(model|model_reasoning_effort|model_auto_compact_token_limit|tool_output_token_limit|"
+            r"project_doc_max_bytes)\s*=\s*\"?([^\"\n#]+?)\"?\s*(?:#.*)?$", txt, re.M))
     return snap
 
 
@@ -650,6 +691,7 @@ def session_view(s):
         "cache_misses": s["cache_misses"],
         "cache_misses_after_idle": s["cache_misses_after_idle"],
         "cache_ttl": dict(s["cache_ttl"]),
+        "cache_miss_reasons": dict(s["cache_miss_reasons"]),
         "peak_context": s["peak_context"],
         "peak_context_ratio": round(s["peak_context_ratio"], 3) if s["peak_context_ratio"] else None,
         "models": dict(s["models"]),
@@ -715,6 +757,7 @@ def summarize(sessions):
             "cache_misses": sum(s["cache_misses"] for s in ss),
             "cache_misses_after_idle": sum(s["cache_misses_after_idle"] for s in ss),
             "cache_ttl": dict(ttl),
+            "cache_miss_reasons": dict(sum((s["cache_miss_reasons"] for s in ss), collections.Counter())),
             "subagent_token_share": round(sub_tokens / total, 3) if total else None,
             "output_tokens_by_model": dict(models.most_common()),
             "efforts": dict(efforts),
@@ -725,38 +768,106 @@ def summarize(sessions):
             "top_tools": tools.most_common(10),
             "compactions": sum(s["compactions"] for s in ss),
             "median_prompts_per_session": sorted(s["user_prompts"] for s in main)[len(main) // 2] if main else None,
+            "user_prompts": sum(s["user_prompts"] for s in ss),
+            "tokens_per_prompt": round(total / max(sum(s["user_prompts"] for s in ss), 1)),
             "tokens_by_day_utc": dict(sorted(daily.items())),
             "tokens_by_project": dict(projects.most_common(10)),
         }
     return by_agent
 
 
+def new_fmt():
+    return {"claude_versions": collections.Counter(), "claude_assistant_without_usage": 0,
+            "codex_cli_versions": collections.Counter(), "codex_unknown_types": collections.Counter(),
+            "codex_replayed_records": 0}
+
+
+def collect(a, croots, xroot, since, until):
+    sessions, skipped, unreadable, fmt = [], [], [], new_fmt()
+    if a.agent in ("all", "claude"):
+        sessions += load_claude(croots, since, unreadable, fmt, until)
+    if a.agent in ("all", "codex"):
+        sessions += load_codex(xroot, since, skipped, unreadable, fmt, until)
+    if a.project:
+        sessions = [s for s in sessions if a.project in (s["project"] or "")]
+    return sessions, skipped, unreadable, fmt
+
+
+COMPARE_KEYS = ("sessions", "tokens_total", "tokens_per_prompt", "cache_hit", "cache_misses",
+                "tool_error_rate", "compactions", "subagent_token_share")
+
+
+def compare(before, after):
+    """変更日の前後で、エージェントごとの主な値と差を並べる。"""
+    out = {}
+    for agent in sorted(set(before) | set(after)):
+        b, f = before.get(agent, {}), after.get(agent, {})
+        row = {}
+        for k in COMPARE_KEYS:
+            bv, fv = b.get(k), f.get(k)
+            row[k] = {"before": bv, "after": fv,
+                      "change": round(fv - bv, 3) if isinstance(bv, (int, float)) and isinstance(fv, (int, float)) else None}
+        out[agent] = row
+    return out
+
+
+def fmt_view(fmt):
+    return {"claude_versions": dict(fmt["claude_versions"].most_common(5)),
+            "claude_assistant_without_usage": fmt["claude_assistant_without_usage"],
+            "codex_cli_versions": dict(fmt["codex_cli_versions"].most_common(5)),
+            "codex_unknown_types": dict(fmt["codex_unknown_types"]),
+            "codex_replayed_records": fmt["codex_replayed_records"]}
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--days", type=int, default=30, help="直近 N 日（0 で全期間）")
+    ap.add_argument("--days", type=int, default=30, help="直近 N 日（0 で全期間）。--compare-at では前後それぞれの日数")
     ap.add_argument("--agent", choices=["all", "claude", "codex"], default="all")
     ap.add_argument("--project", help="cwd にこの文字列を含むセッションだけ")
     ap.add_argument("--claude-dir", help="Claude Code の projects ディレクトリ（既定: 自動検出）")
     ap.add_argument("--codex-dir", help="Codex のホーム（既定: $CODEX_HOME か ~/.codex）")
     ap.add_argument("--context-peak", type=int, default=CONTEXT_PEAK_TOKENS,
                     help="Claude の context_bloat の閾値（1M 文脈のモデルを主に使うなら上げる）")
+    ap.add_argument("--compare-at", help="変更した日（YYYY-MM-DD, UTC）。その前後 --days 日ずつを比べる")
     ap.add_argument("--top", type=int, default=TOP_SESSIONS, help="トークン上位セッションの件数")
     ap.add_argument("--format", choices=["json", "text"], default="json")
     a = ap.parse_args(argv)
 
-    since = None
-    if a.days > 0:
-        since = dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=a.days)
-
     croots = claude_roots(a.claude_dir)
     xroot = codex_root(a.codex_dir)
-    sessions, skipped, unreadable = [], [], []
-    if a.agent in ("all", "claude"):
-        sessions += load_claude(croots, since, unreadable)
-    if a.agent in ("all", "codex"):
-        sessions += load_codex(xroot, since, skipped, unreadable)
-    if a.project:
-        sessions = [s for s in sessions if a.project in (s["project"] or "")]
+    now = dt.datetime.now(dt.timezone.utc)
+
+    if a.compare_at:
+        at = parse_ts(a.compare_at + "T00:00:00+00:00") if len(a.compare_at) == 10 else parse_ts(a.compare_at)
+        if at is None or a.days <= 0:
+            ap.error("--compare-at は YYYY-MM-DD、--days は1以上で指定する")
+        span = dt.timedelta(days=a.days)
+        sb, kb, ub, fb = collect(a, croots, xroot, at - span, at)
+        sa, ka, ua, fa = collect(a, croots, xroot, at, min(at + span, now))
+        report = {
+            "generated_at": now.isoformat(timespec="seconds"),
+            "compare_at": at.date().isoformat(),
+            "window_days": a.days,
+            "after_days_available": round((min(at + span, now) - at).total_seconds() / 86400, 1),
+            "comparison": compare(summarize(sb), summarize(sa)),
+            "note": "期間の長さ・作業内容が違えば値は動く。tokens_per_prompt（発話あたり）と率で比べ、合計値だけで効果を言わない",
+        }
+        unread = ub + ua
+        if unread or kb or ka:
+            report["unreadable"] = {"count": len(unread), "compressed": len(kb) + len(ka)}
+        if a.format == "json":
+            json.dump(report, sys.stdout, ensure_ascii=False, indent=1, default=str)
+            print()
+            return 0
+        print(f"変更日 {report['compare_at']} の前後 {a.days} 日（後ろは {report['after_days_available']} 日分）")
+        for agent, row in report["comparison"].items():
+            print(f"\n[{agent}]")
+            for k, v in row.items():
+                print(f"  {k:22} {str(v['before']):>14} → {str(v['after']):>14}  ({v['change']})")
+        return 0
+
+    since = now - dt.timedelta(days=a.days) if a.days > 0 else None
+    sessions, skipped, unreadable, fmt = collect(a, croots, xroot, since, None)
 
     views = [session_view(s) for s in sessions]
     sig_count = collections.Counter()
@@ -771,7 +882,7 @@ def main(argv=None):
     except Exception as e:  # 設定の手がかりは補助なので、読めなくても集計は出す
         config = {"error": type(e).__name__}
     report = {
-        "generated_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+        "generated_at": now.isoformat(timespec="seconds"),
         "period_days": a.days or None,
         "sources": {"claude": [str(r) for r in croots], "codex": str(xroot) if xroot.is_dir() else None},
         "thresholds": {"repeat_min": REPEAT_MIN, "large_output_chars": LARGE_OUTPUT_CHARS,
@@ -782,6 +893,7 @@ def main(argv=None):
         "signal_counts": {f"{k[0]}:{k[1]}": n for k, n in sorted(sig_count.items())},
         "top_sessions": views[: a.top],
         "config": config,
+        "format_health": fmt_view(fmt),
     }
     if skipped:
         report["unreadable_compressed"] = {"count": len(skipped), "hint": "zstd コマンドか Python 3.14+ があれば読める",
@@ -798,7 +910,7 @@ def main(argv=None):
     print(f"期間: 直近{a.days}日" if a.days else "期間: 全期間")
     for agent, sm in report["summary"].items():
         print(f"\n[{agent}] セッション {sm['sessions']}（サブエージェント {sm['subagent_transcripts']}）"
-              f" / トークン計 {sm['tokens_total']:,} / キャッシュ読込率 {sm['cache_hit']}"
+              f" / トークン計 {sm['tokens_total']:,}（発話あたり {sm['tokens_per_prompt']:,}） / キャッシュ読込率 {sm['cache_hit']}"
               f" / キャッシュミス {sm['cache_misses']} / ツール失敗率 {sm['tool_error_rate']} / 圧縮 {sm['compactions']}")
         print("  出力トークン（モデル別）:", ", ".join(f"{m} {n:,}" for m, n in sm["output_tokens_by_model"].items()))
         if sm["tool_errors_by_tool"]:
@@ -808,6 +920,10 @@ def main(argv=None):
     for v in report["top_sessions"]:
         print(f"  {v['agent']:6} {v['tokens_total']:>12,}  {(v['start'] or '?')[:16]}  {v['project'] or '?'}"
               f"  [{', '.join(v['signals'])}]")
+    fh = report["format_health"]
+    if fh["codex_unknown_types"] or fh["claude_assistant_without_usage"]:
+        print(f"\n形式の変化の兆候: Codex の未知の type {fh['codex_unknown_types']}、"
+              f"usage の無い Claude の応答 {fh['claude_assistant_without_usage']} 件")
     for k in ("unreadable", "unreadable_compressed"):
         if k in report:
             print(f"\n読めなかったファイル（{k}）: {report[k]['count']} 件")
