@@ -1,7 +1,7 @@
 ---
 name: usage-review
 description: >-
-  Claude Code と Codex CLI のローカルログからトークン消費とセッション傾向を集計し、根拠つきの改善策を提案するスキル。目的と制約（インストール可否・送信可否・OS）から本体機能と既存 OSS（ccusage・codeburn・prism 等）のどれが合うかも選ぶ。「トークン使いすぎ？」「Claude Code の使い方を見直したい」「Codex の消費を調べて」「使用量を分析するツールはどれがいい？」や /usage-review で発動する。料金プランの比較や API の課金設定には発動しない。
+  Claude Code と Codex CLI のローカルログからトークン消費とセッション傾向を集計し、根拠つきの改善策を提案するスキル。目的と制約（インストール可否・送信可否・OS）から本体機能と既存 OSS（ccusage・codeburn・prism 等）のどれが合うかも選ぶ。「トークン使いすぎ？」「Claude Code の使い方を見直したい」「Codex の消費を調べて」「使用量を分析するツールはどれがいい？」や /usage-review で発動する。料金プランの比較・API の課金設定・特定のツール1つの採否判断（adoption-review の担当）には発動しない。
 argument-hint: "[tools | claude | codex] [期間の日数]"
 ---
 
@@ -16,6 +16,9 @@ Claude Code・Codex CLI が手元に書くセッションログを読み、**ど
 - `/usage-review codex 7` — Codex だけ、直近7日
 - `/usage-review tools` — 集計せず、目的と制約に合う道具（本体機能・OSS）を選ぶだけ
 - 自然文でも発動する — 「トークン使いすぎてる？」「Claude Code の使い方を見直したい」「使用量を見るツールはどれがいい？」
+
+引数の読み方: 語のうち `tools` があれば道具選びだけ、`claude`・`codex` があればスクリプトの `--agent`、数値があれば `--days` に渡す。
+どれも無ければ両方・30日。
 
 ## 中核ルール
 
@@ -41,7 +44,9 @@ Claude Code・Codex CLI が手元に書くセッションログを読み、**ど
 
 [`references/tool-selection.md`](references/tool-selection.md) の「判断の順序」と早見表で、目的 × 対象 × 制約から候補を1〜2個に絞る。
 
-- **本体で足りるなら本体を先に勧める**（Claude Code の `/usage`・`/insights`・`/context`、Codex の `/status`）
+- **本体で足りるなら本体を先に勧める**（Claude Code の `/usage`・`/insights`・`/context`、Codex の `/status`）。
+  特に Claude Code だけが対象のときは、`/usage` がキャッシュミスの回数と TTL、スキル・サブエージェント・プラグイン・MCP 別の内訳、
+  推奨（`f` で適用）まで出す。このスキルの集計は、`/usage` に無いもの（Codex との横断、読み直し・コマンド反復、期間をまたぐ傾向）を足す位置づけにする
 - 表の確認日から90日を過ぎている、またはユーザーが「最新の」「他にないか」と求めたときは、`WebSearch` で候補を引き直し、
   表との差（新しく出たもの・更新が止まったもの）を明記する。候補の1つを深く評価したいと言われたら `/adoption-review` に渡す
 - 出力: 第一候補と理由（目的・制約のどれに合うか）、導入コマンド、外れた候補と外れた理由、送信やテレメトリの有無
@@ -54,11 +59,12 @@ Claude Code・Codex CLI が手元に書くセッションログを読み、**ど
 python3 "${CLAUDE_SKILL_DIR}/scripts/analyze_sessions.py" --days 30 --agent all
 ```
 
-- `--agent claude|codex`、`--project 文字列`（cwd で絞る）、`--days 0`（全期間）、`--format text`（人が読む要約）
+- `--agent claude|codex`、`--project 文字列`（cwd で絞る）、`--days 0`（全期間）、`--format text`（人が読む要約）、
+  `--context-peak 数値`（1M 文脈のモデルを主に使うなら `context_bloat` の閾値を上げる）
 - ログの場所は自動で探す（Claude Code: `CLAUDE_CONFIG_DIR`・`~/.claude/projects`・`~/.config/claude/projects`、
   Codex: `CODEX_HOME`・`~/.codex/sessions`・`archived_sessions`）。見つからなければ `--claude-dir`・`--codex-dir` を聞く
 - 出力の `unreadable_compressed` があれば、Codex の圧縮済みログ（`.jsonl.zst`）を読めていない。`zstd` の導入か Python 3.14+ を案内し、
-  読めなかった件数を結果に明記する
+  読めなかった件数を結果に明記する。`unreadable` は壊れていて読めなかったファイルで、同じく件数を明記する
 - Step 1 で選んだ道具がすでに入っていれば、その JSON 出力（例: `ccusage --json`）も併せて読んでよい。入っていなければ入れない
 - **このスキル自体のセッションも集計に入る**。直近1日など短い期間では、この会話の分を差し引いて読む
 
@@ -78,7 +84,7 @@ python3 "${CLAUDE_SKILL_DIR}/scripts/analyze_sessions.py" --days 30 --agent all
 出力の型（この順）:
 
 1. **要約（3行以内）** — 期間・対象・最も効く改善策1つ
-2. **数字** — エージェント別のトークン計・キャッシュ読込率・ツール失敗率・圧縮回数・モデル別出力、トークン上位3セッション
+2. **数字** — エージェント別のトークン計・キャッシュ読込率とキャッシュミス・ツール失敗率（失敗の多いツール）・圧縮回数・モデル別出力、トークン上位3セッション
 3. **改善策（優先度順・最大5件）** — 各件に「根拠の値」「やること（コマンドや設定の差分）」「出典」「試したあとの確かめ方
    （同じスクリプトを同じ条件で再実行し、どの値が動けば効いたと言えるか）」
 4. **道具の推薦** — Step 1 の結果（本体で足りるなら「追加の道具は不要」）
@@ -93,6 +99,7 @@ python3 "${CLAUDE_SKILL_DIR}/scripts/analyze_sessions.py" --days 30 --agent all
 | `note`: セッションが見つからない | ログが既定外の場所にある／期間外 | `--days 0` で全期間、`--claude-dir`・`--codex-dir` で場所を指定 |
 | Codex の件数が少ない | 古いログが `.jsonl.zst` に圧縮されている | `unreadable_compressed` を確認し、`zstd` を入れるか Python 3.14+ で再実行 |
 | Codex のモデルが `unknown` | 古い版のログに `turn_context` が無い | モデル別の比較は保留し、合計だけを使う |
+| `unreadable` に件数がある | ファイルの破損・想定外の形式 | 例のパスを確認する。読めた分だけで集計しているので、件数を結果に書く |
 | トークン計が `/usage`・ccusage と合わない | 数え方の違い（重複除去・期間の境界・reasoning の扱い） | 金額や絶対値はその道具の値を正とし、このスクリプトは傾向と比較に使う |
 
 ## やらないこと

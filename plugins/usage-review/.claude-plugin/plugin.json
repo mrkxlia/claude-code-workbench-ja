@@ -1,7 +1,7 @@
 {
   "name": "usage-review",
   "version": "0.1.0",
-  "description": "Claude Code と Codex CLI のローカルセッションログ（~/.claude/projects・~/.codex/sessions）を読み取り専用・ネットワーク不使用で集計し、トークン消費（モデル別・キャッシュ読込率・サブエージェントの割合）とセッション傾向（文脈の膨張・長いセッション・圧縮の反復・巨大なツール出力・同じファイルの読み直し・同じコマンドの反復・ツール失敗率）から、公式ドキュメントに出典のある改善策を提案するスキル1種（usage-review）。目的（金額・上限のペース・無駄の削減・継続監視）と制約（インストール可否・送信可否・OS）から、本体の /usage・/insights と既存 OSS（ccusage・codeburn・prism・codexray・tokscale・Claude-Code-Usage-Monitor・OpenTelemetry 等）のどれが合うかを選ぶ手順も持つ。金額は計算しない。",
+  "description": "Claude Code と Codex CLI のローカルセッションログ（~/.claude/projects・~/.codex/sessions）を読み取り専用・ネットワーク不使用で集計し、トークン消費（モデル別・キャッシュ読込率とキャッシュミス・サブエージェントの割合）とセッション傾向（文脈の膨張・長いセッション・圧縮の反復・巨大なツール出力・同じファイルの読み直し・同じコマンドの反復・ツール別の失敗）から、公式ドキュメントに出典のある改善策を提案するスキル1種（usage-review）。目的（金額・上限のペース・無駄の削減・継続監視）と制約（インストール可否・送信可否・OS）から、本体の /usage・/insights と既存 OSS のどれが合うかを先に選び、足りる場面ではそれを勧める。金額は計算しない。",
   "author": {
     "name": "mrkxlia",
     "url": "https://github.com/mrkxlia"

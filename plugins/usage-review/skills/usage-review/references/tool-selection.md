@@ -34,7 +34,7 @@
 
 | 名前 | 対象 | 無駄の検出 | 導入 | ネットワーク・送信 | 注意 |
 |---|---|---|---|---|---|
-| 本体 `/usage`・`/insights`・`/context` | Claude Code | `/usage` の推奨・`/insights` の摩擦分析と CLAUDE.md 提案 | 不要 | `/insights` の分析はモデルを使う | Codex は見ない。[Manage costs effectively](https://code.claude.com/docs/en/costs) |
+| 本体 `/usage`・`/insights`・`/context` | Claude Code | `/usage` のキャッシュミスと TTL・スキル/サブエージェント/プラグイン/MCP 別の内訳・推奨（`f` で適用）、`/insights` の摩擦分析と CLAUDE.md 提案 | 不要 | `/insights` の分析はモデルを使う | Codex は見ない。[Manage costs effectively](https://code.claude.com/docs/en/costs) |
 | [ccusage](https://github.com/ccusage/ccusage)（MIT・約1.98万★） | Claude Code・Codex ほか約20 | なし（数と金額のみ） | `npx ccusage@latest` | 価格を LiteLLM から取得（`--offline` あり）。1日1回の匿名 ping（`DO_NOT_TRACK=1` で停止） | `--json`・`--since`・`--breakdown`・`--instances` |
 | [codeburn](https://github.com/getagentseal/codeburn)（MIT・約1.2万★） | 約40ツール | **あり** — 毎ターン再読込・node_modules 等の読込・未使用 MCP/スキル・平均の2倍超のセッション・モデル既定 | `npx codeburn`（Node 22.15+） | 価格取得。デスクトップ/トレイ版は匿名レポートが既定オン | `optimize --apply` は CLAUDE.md・MCP 設定を書き換える（バックアップと undo あり）。`guard` で金額上限フック |
 | [prism](https://github.com/jakeefr/prism)（MIT・21★） | Claude Code | **あり（最も細かい）** — CLAUDE.md 再読込コスト・retry/edit-revert・連続失敗・対話コマンドのハング・圧縮での欠落・ルール無視 | `pipx install prism-cc`（Python 3.11+） | なし | 利用者が少ない。`advise --apply` は確認後に書き換え |

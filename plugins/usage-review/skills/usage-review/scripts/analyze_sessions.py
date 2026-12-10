@@ -3,10 +3,11 @@
 
 - 読み取り専用・ネットワーク不使用・標準ライブラリのみ（Python 3.9+）
 - プロンプト本文・応答本文・ツール出力の中身は出力しない（件数・サイズ・ツール名・ファイルパス・
-  コマンド先頭だけ）
+  コマンド先頭だけ。コマンド中の秘密らしい値は伏せる）
 - 金額は出さない。単価は変わるので、金額が要るときは ccusage 等の価格表を持つツールに任せる
 - 「signals」は改善候補の手がかりであり、判定ではない。閾値は経験則で、公式値ではない
   （解釈は references/improvement-catalog.md が持つ）
+- 壊れた行・想定外の型は読み飛ばす。ファイル単位で読めなかったものは unreadable に件数で出す
 
 使い方:
   python3 analyze_sessions.py                     # 直近30日・両方
@@ -28,39 +29,58 @@ import sys
 REPEAT_MIN = 3              # 同一ファイルの読み取り・同一コマンドを「繰り返し」とみなす回数
 LARGE_OUTPUT_CHARS = 20000  # ツール出力1件がこれを超えたら「大きい」（約5千トークン）
 LONG_SESSION_PROMPTS = 30   # 1セッションのユーザー発話数がこれ以上なら「長い」
-CONTEXT_PEAK_TOKENS = 150000  # Claude: 1リクエストの入力（キャッシュ込み）がこれを超えたら「膨張」
+CONTEXT_PEAK_TOKENS = 150000  # Claude: 1リクエストの入力（キャッシュ込み）がこれを超えたら「膨張」（--context-peak で変更）
 CONTEXT_PEAK_RATIO = 0.8    # Codex: 入力 / model_context_window がこれを超えたら「膨張」
-IDLE_GAP_SECONDS = 300      # Claude のプロンプトキャッシュ既定 TTL（5分）を超える間隔
-ERROR_RATE = 0.15           # ツール失敗率
+CACHE_MISS_MIN_CONTEXT = 10000  # Claude: 直前の文脈がこれ以上あるときだけキャッシュミスを判定する
+CACHE_MISS_COUNT = 3        # Claude: 1セッションのキャッシュミスがこれ以上なら signal
+IDLE_SECONDS = 300          # キャッシュミス直前の間隔がこれを超えたら「離席後の再開」として別に数える
+ERROR_RATE = 0.15           # ツール失敗率（ユーザーによる拒否は含めない）
 ERROR_RATE_MIN_CALLS = 10
 TOP_SESSIONS = 10
-CMD_HEAD = 80               # コマンドは先頭だけ出す（秘密が混ざる可能性を減らす）
+CMD_HEAD = 80               # コマンドは先頭だけ出す
 
 READ_TOOLS = {"Read", "NotebookRead"}
+# Claude Code の tool_result で is_error でも「失敗」ではなく利用者の拒否・フックによる阻止とみなす文言
+REJECT_RE = re.compile(r"doesn't want to proceed|tool use was rejected|was blocked by|denied by|permission to use .* (?:was|has been) denied",
+                       re.I)
+SECRET_RE = re.compile(r"(?i)((?:authorization|bearer|token|password|passwd|secret|api[_-]?key)\s*[:=]?\s*)\S+"
+                       r"|\b(?:sk|ghp|gho|github_pat|xox[bp])[-_][A-Za-z0-9_-]{8,}")
+
+
+def D(v):
+    return v if isinstance(v, dict) else {}
+
+
+def num(v):
+    return int(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else 0
 
 
 def parse_ts(s):
     if not s or not isinstance(s, str):
         return None
     try:
-        return dt.datetime.fromisoformat(s.replace("Z", "+00:00"))
+        t = dt.datetime.fromisoformat(s.replace("Z", "+00:00"))
     except ValueError:
         return None
+    return t if t.tzinfo else t.replace(tzinfo=dt.timezone.utc)
+
+
+def json_lines(text_iter):
+    for line in text_iter:
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            d = json.loads(line)
+        except (json.JSONDecodeError, ValueError):
+            continue
+        if isinstance(d, dict):
+            yield d
 
 
 def iter_jsonl(path):
-    try:
-        with open(path, encoding="utf-8", errors="replace") as f:
-            for line in f:
-                line = line.strip()
-                if not line:
-                    continue
-                try:
-                    yield json.loads(line)
-                except json.JSONDecodeError:
-                    continue
-    except OSError:
-        return
+    with open(path, encoding="utf-8", errors="replace") as f:
+        yield from json_lines(f)
 
 
 def text_len(content):
@@ -73,6 +93,18 @@ def text_len(content):
     if isinstance(content, dict):
         return text_len(content.get("text") or content.get("output") or "")
     return len(str(content))
+
+
+def text_of(content):
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        return " ".join(text_of(c.get("text") if isinstance(c, dict) else c) for c in content)
+    return ""
+
+
+def clean_cmd(cmd):
+    return SECRET_RE.sub(lambda m: (m.group(1) or "") + "***", cmd.strip())[:CMD_HEAD]
 
 
 def new_session(agent, sid, path):
@@ -90,10 +122,13 @@ def new_session(agent, sid, path):
         "requests": 0,
         "user_prompts": 0,
         "tool_calls": collections.Counter(),
-        "tool_errors": 0,
+        "tool_errors": collections.Counter(),  # tool name -> 失敗数
+        "tool_rejected": 0,
         "large_outputs": 0,
         "compactions": 0,
-        "idle_gaps": 0,
+        "cache_misses": 0,
+        "cache_misses_after_idle": 0,
+        "cache_ttl": collections.Counter(),
         "peak_context": 0,
         "peak_context_ratio": None,
         "reads": collections.Counter(),
@@ -111,6 +146,21 @@ def touch_time(s, ts):
         s["end"] = ts
 
 
+def recent_files(paths, since):
+    """最終更新が期間より前のファイルは、期間内の行を含みえないので読まない。"""
+    if since is None:
+        return list(paths)
+    cut = since.timestamp()
+    out = []
+    for p in paths:
+        try:
+            if p.stat().st_mtime >= cut:
+                out.append(p)
+        except OSError:
+            continue
+    return out
+
+
 # ---------------------------------------------------------------- Claude Code
 def claude_roots(override):
     if override:
@@ -124,61 +174,74 @@ def claude_roots(override):
     return roots
 
 
-def parse_claude_file(path, since):
-    # ファイル名が sessionId、subagents/agent-*.jsonl はサブエージェントの transcript
-    sub = path.parent.name == "subagents"
-    sid = path.stem if not sub else f"{path.parent.parent.name}/{path.stem}"
-    s = new_session("claude", sid, path)
-    s["subagent"] = sub
-    msgs = {}            # message.id -> (model, usage) 。ストリーミングで1応答が複数行に分かれるため重複除去
-    tool_names = {}      # tool_use_id -> name
-    last_ts = None
+def parse_claude_file(path, since, seen):
+    """1ファイルを読む。返り値は session のリスト（親と、旧形式で混ざったサイドチェーン）。
+
+    seen は全ファイル共通の (message.id, requestId) 集合。再開で履歴が別ファイルへコピーされても二重に数えない
+    （ストリーミングで1応答が同じファイルの複数行に分かれるものは、ファイル内で各値の最大を取ってまとめる）。
+    """
+    is_sub_file = path.parent.name == "subagents"
+    sid = path.stem if not is_sub_file else f"{path.parent.parent.name}/{path.stem}"
+    main = new_session("claude", sid, path)
+    main["subagent"] = is_sub_file
+    side = None
+    state = {}   # id(session) -> {"msgs": {key: [ts, model, usage]}, "tools": {tool_use_id: name}}
+
+    def st(s):
+        return state.setdefault(id(s), {"msgs": {}, "tools": {}})
+
     for d in iter_jsonl(path):
         ts = parse_ts(d.get("timestamp"))
         if ts is not None and since is not None and ts < since:
             continue
+        s = main
+        if d.get("isSidechain") is True and not is_sub_file:
+            # 旧形式: 親ファイルにサブエージェントの行が混ざる。行単位で別セッションに振り分ける
+            if side is None:
+                side = new_session("claude", f"{sid}/sidechain", path)
+                side["subagent"] = True
+            s = side
         typ = d.get("type")
         if typ == "system" and d.get("subtype") == "compact_boundary":
             s["compactions"] += 1
             continue
         if typ not in ("user", "assistant"):
             continue
-        if d.get("isSidechain"):
-            s["subagent"] = True
-        s["project"] = s["project"] or d.get("cwd")
-        s["branch"] = s["branch"] or d.get("gitBranch")
-        if ts is not None:
-            if last_ts is not None and (ts - last_ts).total_seconds() > IDLE_GAP_SECONDS and typ == "user":
-                s["idle_gaps"] += 1
-            last_ts = ts
+        if isinstance(d.get("cwd"), str):
+            s["project"] = s["project"] or d["cwd"]
+        if isinstance(d.get("gitBranch"), str):
+            s["branch"] = s["branch"] or d["gitBranch"]
         touch_time(s, ts)
-        msg = d.get("message") or {}
+        msg = D(d.get("message"))
         content = msg.get("content")
         if typ == "assistant":
-            model = msg.get("model") or "unknown"
+            model = msg.get("model") if isinstance(msg.get("model"), str) else "unknown"
             if model == "<synthetic>":
                 continue
-            mid = msg.get("id") or d.get("requestId") or d.get("uuid")
-            u = msg.get("usage") or {}
-            prev = msgs.get(mid)
-            if prev is None:
-                msgs[mid] = (model, dict(u))
-            else:  # 同じ応答の後続行。各値の最大を取る
-                pu = prev[1]
-                for k, v in u.items():
-                    if isinstance(v, (int, float)):
-                        pu[k] = max(pu.get(k, 0) or 0, v)
+            key = (msg.get("id") or d.get("uuid"), d.get("requestId"))
+            u = D(msg.get("usage"))
+            msgs = st(s)["msgs"]
+            if key not in msgs:
+                msgs[key] = [ts, model, {}]
+            pu = msgs[key][2]
+            for k, v in u.items():
+                if isinstance(v, (int, float)):
+                    pu[k] = max(pu.get(k, 0), v)
+                elif k == "cache_creation" and isinstance(v, dict):
+                    cc = pu.setdefault("cache_creation", {})
+                    for kk, vv in v.items():
+                        cc[kk] = max(cc.get(kk, 0), num(vv))
             for c in content if isinstance(content, list) else []:
                 if not isinstance(c, dict) or c.get("type") != "tool_use":
                     continue
-                name = c.get("name") or "?"
-                tool_names[c.get("id")] = name
+                name = c.get("name") if isinstance(c.get("name"), str) else "?"
+                st(s)["tools"][c.get("id")] = name
                 s["tool_calls"][name] += 1
-                inp = c.get("input") or {}
-                if name in READ_TOOLS and inp.get("file_path"):
+                inp = D(c.get("input"))
+                if name in READ_TOOLS and isinstance(inp.get("file_path"), str):
                     s["reads"][inp["file_path"]] += 1
-                if name == "Bash" and inp.get("command"):
-                    s["commands"][inp["command"].strip()[:CMD_HEAD]] += 1
+                if name == "Bash" and isinstance(inp.get("command"), str):
+                    s["commands"][clean_cmd(inp["command"])] += 1
         else:  # user
             if d.get("isCompactSummary"):
                 continue
@@ -192,35 +255,66 @@ def parse_claude_file(path, since):
                     continue
                 if c.get("type") == "tool_result":
                     if c.get("is_error"):
-                        s["tool_errors"] += 1
+                        if REJECT_RE.search(text_of(c.get("content"))):
+                            s["tool_rejected"] += 1
+                        else:
+                            s["tool_errors"][st(s)["tools"].get(c.get("tool_use_id"), "?")] += 1
                     if text_len(c.get("content")) > LARGE_OUTPUT_CHARS:
                         s["large_outputs"] += 1
-                elif c.get("type") == "text" and not d.get("isMeta"):
+                elif c.get("type") == "text" and not d.get("isMeta") and \
+                        not str(c.get("text", "")).startswith("[Request interrupted"):
                     is_prompt = True
             if is_prompt:
                 s["user_prompts"] += 1
-    for model, u in msgs.values():
-        inp = int(u.get("input_tokens") or 0)
-        cw = int(u.get("cache_creation_input_tokens") or 0)
-        cr = int(u.get("cache_read_input_tokens") or 0)
-        out = int(u.get("output_tokens") or 0)
-        s["tokens"]["input_uncached"] += inp
-        s["tokens"]["cache_write"] += cw
-        s["tokens"]["cache_read"] += cr
-        s["tokens"]["output"] += out
-        s["models"][model] += out
-        s["requests"] += 1
-        s["peak_context"] = max(s["peak_context"], inp + cw + cr)
-    return s if s["requests"] or s["user_prompts"] else None
 
-
-def load_claude(roots, since):
     out = []
+    for s in (main, side):
+        if s is None:
+            continue
+        rows = sorted(((ts, m, u) for key, (ts, m, u) in st(s)["msgs"].items() if key not in seen),
+                      key=lambda r: r[0] or dt.datetime.min.replace(tzinfo=dt.timezone.utc))
+        seen.update(k for k in st(s)["msgs"] if k[0] is not None)
+        prev_ctx, prev_ts = 0, None
+        for ts, model, u in rows:
+            inp, cw = num(u.get("input_tokens")), num(u.get("cache_creation_input_tokens"))
+            cr, out_t = num(u.get("cache_read_input_tokens")), num(u.get("output_tokens"))
+            s["tokens"]["input_uncached"] += inp
+            s["tokens"]["cache_write"] += cw
+            s["tokens"]["cache_read"] += cr
+            s["tokens"]["output"] += out_t
+            s["models"][model] += out_t
+            s["requests"] += 1
+            ctx = inp + cw + cr
+            s["peak_context"] = max(s["peak_context"], ctx)
+            cc = D(u.get("cache_creation"))
+            if num(cc.get("ephemeral_1h_input_tokens")):
+                s["cache_ttl"]["1h"] += 1
+            elif num(cc.get("ephemeral_5m_input_tokens")):
+                s["cache_ttl"]["5m"] += 1
+            # 直前の文脈の大半を読めず、書き直している = キャッシュミス（圧縮直後は文脈が縮むので該当しない）
+            if prev_ctx >= CACHE_MISS_MIN_CONTEXT and cr < prev_ctx * 0.5 and cw >= prev_ctx * 0.5:
+                s["cache_misses"] += 1
+                if ts and prev_ts and (ts - prev_ts).total_seconds() > IDLE_SECONDS:
+                    s["cache_misses_after_idle"] += 1
+            prev_ctx, prev_ts = ctx, ts or prev_ts
+        if s["requests"] or s["user_prompts"]:
+            out.append(s)
+    return out
+
+
+def load_claude(roots, since, unreadable):
+    out = []
+    seen = set()
+    files = []
     for root in roots:
-        for p in sorted(root.glob("**/*.jsonl")):
-            s = parse_claude_file(p, since)
-            if s:
-                out.append(s)
+        files += root.glob("**/*.jsonl")
+    files = recent_files(files, since)
+    files.sort(key=lambda p: p.stat().st_mtime)  # 古いファイルを先に読み、コピー元の側で数える
+    for p in files:
+        try:
+            out += parse_claude_file(p, since, seen)
+        except Exception as e:  # 1ファイルの破損で全体を止めない
+            unreadable.append(f"{p}: {type(e).__name__}")
     return out
 
 
@@ -233,7 +327,7 @@ def codex_root(override):
 def parse_json_maybe(v):
     if isinstance(v, str):
         try:
-            return json.loads(v)
+            v = json.loads(v)
         except (json.JSONDecodeError, ValueError):
             return None
     return v if isinstance(v, dict) else None
@@ -249,11 +343,11 @@ def codex_output_failed(out):
             return True
         out = out.get("content") if "content" in out else json.dumps(out)
     obj = parse_json_maybe(out)
-    if isinstance(obj, dict):
-        code = (obj.get("metadata") or {}).get("exit_code")
+    if obj is not None:
+        code = D(obj.get("metadata")).get("exit_code")
         if isinstance(code, int):
             return code != 0
-    m = EXIT_RE.search(out or "") if isinstance(out, str) else None
+    m = EXIT_RE.search(out) if isinstance(out, str) else None
     return bool(m and m.group(1) != "0")
 
 
@@ -262,7 +356,7 @@ def shell_command(args):
     cmd = a.get("command") or a.get("cmd")
     if isinstance(cmd, list):
         # ["bash", "-lc", "..."] 形式は最後の要素が本体
-        cmd = cmd[-1] if len(cmd) >= 3 and cmd[0].endswith("sh") else " ".join(map(str, cmd))
+        cmd = cmd[-1] if len(cmd) >= 3 and str(cmd[0]).endswith("sh") else " ".join(map(str, cmd))
     return cmd.strip() if isinstance(cmd, str) else None
 
 
@@ -286,11 +380,11 @@ def iter_codex_lines(path, skipped):
     if data is None:
         skipped.append(str(path))
         return
-    for line in data.decode("utf-8", errors="replace").splitlines():
-        try:
-            yield json.loads(line)
-        except json.JSONDecodeError:
-            continue
+    yield from json_lines(data.decode("utf-8", errors="replace").splitlines())
+
+
+USAGE_KEYS = ("input_tokens", "cached_input_tokens", "cache_write_input_tokens",
+              "output_tokens", "reasoning_output_tokens")
 
 
 def add_codex_usage(s, model, u):
@@ -300,136 +394,184 @@ def add_codex_usage(s, model, u):
     output_tokens が reasoning_output_tokens を含む（blended_total = non_cached_input + output）。
     出典: openai/codex codex-rs/protocol/src/protocol.rs の impl TokenUsage（2026-12-10 取得）
     """
-    inp = max(int(u.get("input_tokens") or 0), 0)
-    cached = max(int(u.get("cached_input_tokens") or 0), 0)
-    cw = max(int(u.get("cache_write_input_tokens") or 0), 0)
-    out = max(int(u.get("output_tokens") or 0), 0)
+    inp = max(num(u.get("input_tokens")), 0)
+    cached = max(num(u.get("cached_input_tokens")), 0)
+    cw = max(num(u.get("cache_write_input_tokens")), 0)
+    out = max(num(u.get("output_tokens")), 0)
     s["tokens"]["input_uncached"] += max(inp - cached - cw, 0)
     s["tokens"]["cache_read"] += cached
     s["tokens"]["cache_write"] += cw
     s["tokens"]["output"] += out
-    s["tokens"]["reasoning"] += max(int(u.get("reasoning_output_tokens") or 0), 0)
+    s["tokens"]["reasoning"] += max(num(u.get("reasoning_output_tokens")), 0)
     s["models"][model] += out
     s["requests"] += 1
     s["peak_context"] = max(s["peak_context"], inp)
+
+
+SHELL_TOOLS = ("shell", "exec_command", "container.exec", "shell_command")
+READ_CMD_RE = re.compile(r"^(?:cat|sed -n \S+|head(?: -n ?\d+)?|tail(?: -n ?\d+)?|nl -ba)\s+(\S+)$")
 
 
 def parse_codex_file(path, since, skipped):
     s = new_session("codex", path.name.split(".")[0], path)
     model = "unknown"
     prev_total = collections.Counter()
-    count_deltas = []      # 旧形式: event_msg/token_count の累積値から出した差分
+    pre_deltas = []        # 旧形式: event_msg/token_count の累積値から出した差分（最初の token_usage_record より前）
     records = []           # 新形式: token_usage_record（応答ごと・モデルつき）
-    out_errors = 0         # function_call_output から推定した失敗
-    exec_errors = None     # exec_command_end の exit_code（あればこちらを使う）
-    last_user_ts = None
+    first_thread = None    # 最初の record の thread_token_usage（それ以前の累積を知るため）
+    count_out_of_range = False
+    call_names = {}        # call_id -> tool name
+    failed = {}            # call_id -> bool（exec_command_end があればそれを優先）
+    exec_seen = set()
+    loose_failures = collections.Counter()  # call_id の無い出力の失敗
+    compact = collections.Counter()
     for d in iter_codex_lines(path, skipped):
         ts = parse_ts(d.get("timestamp"))
         typ = d.get("type")
-        p = d.get("payload") if isinstance(d.get("payload"), dict) else {}
+        p = D(d.get("payload"))
         in_range = not (since and ts and ts < since)
         ptype = p.get("type")
         if typ == "session_meta":
             s["session_id"] = p.get("id") or p.get("session_id") or s["session_id"]
-            s["project"] = p.get("cwd") or s["project"]
-            s["branch"] = (p.get("git") or {}).get("branch") or s["branch"]
+            if isinstance(p.get("cwd"), str):
+                s["project"] = p["cwd"]
+            s["branch"] = D(p.get("git")).get("branch") or s["branch"]
+            src = p.get("source")
+            # SessionSource は lowercase の外部タグ: サブエージェントは {"subagent": ...}
+            if (isinstance(src, dict) and "subagent" in src) or src == "subagent" or p.get("thread_source") == "subagent":
+                s["subagent"] = True
             continue
         if typ == "turn_context":
-            model = p.get("model") or model
-            s["project"] = s["project"] or p.get("cwd")
-            if p.get("effort") and in_range:
-                s["efforts"][str(p["effort"])] += 1
+            model = p.get("model") if isinstance(p.get("model"), str) else model
+            if isinstance(p.get("cwd"), str):
+                s["project"] = s["project"] or p["cwd"]
+            if isinstance(p.get("effort"), str) and in_range:
+                s["efforts"][p["effort"]] += 1
             continue
         if typ == "token_usage_record":
             if in_range and isinstance(p.get("usage"), dict):
-                records.append((p.get("model") or model, p["usage"]))
+                if not records and isinstance(p.get("thread_token_usage"), dict):
+                    first_thread = (p["thread_token_usage"], p["usage"])
+                records.append((p.get("model") if isinstance(p.get("model"), str) else model, p["usage"]))
                 touch_time(s, ts)
             continue
         if typ == "event_msg" and ptype == "token_count":
-            info = p.get("info") or {}
-            total = info.get("total_token_usage") or {}
-            delta = {k: (total.get(k) or 0) - prev_total[k] for k in
-                     ("input_tokens", "cached_input_tokens", "cache_write_input_tokens",
-                      "output_tokens", "reasoning_output_tokens")}
-            for k in delta:
-                prev_total[k] = total.get(k) or prev_total[k]
-            if not in_range or not total:
+            info = D(p.get("info"))
+            total = D(info.get("total_token_usage"))
+            if not total:
+                continue
+            cur = {k: num(total.get(k)) for k in USAGE_KEYS}
+            if any(cur[k] < prev_total[k] for k in USAGE_KEYS):  # 累積が減った = 数え直し。今回の値を差分とする
+                prev_total = collections.Counter()
+            delta = {k: cur[k] - prev_total[k] for k in USAGE_KEYS}
+            prev_total = collections.Counter(cur)
+            if not in_range:
+                count_out_of_range = True
+                continue
+            last = D(info.get("last_token_usage"))
+            win = num(info.get("model_context_window"))
+            if win and num(last.get("input_tokens")):
+                s["peak_context_ratio"] = max(s["peak_context_ratio"] or 0, num(last["input_tokens"]) / win)
+            if not any(delta.values()):  # 同じ累積値の繰り返し
                 continue
             touch_time(s, ts)
-            count_deltas.append((model, delta))
-            last = info.get("last_token_usage") or {}
-            win = info.get("model_context_window")
-            if win and last.get("input_tokens"):
-                s["peak_context_ratio"] = max(s["peak_context_ratio"] or 0, last["input_tokens"] / win)
+            if not records:
+                pre_deltas.append((model, delta))
             continue
         if not in_range:
             continue
-        if typ == "compacted":
-            s["compactions"] += 1
-            continue
         touch_time(s, ts)
+        if typ == "compacted":
+            compact["compacted"] += 1
+            continue
         if typ == "event_msg":
             if ptype == "user_message":
                 s["user_prompts"] += 1
-                if ts and last_user_ts and (ts - last_user_ts).total_seconds() > IDLE_GAP_SECONDS:
-                    s["idle_gaps"] += 1
-                last_user_ts = ts or last_user_ts
+            elif ptype == "context_compacted":
+                compact["event"] += 1
             elif ptype == "exec_command_end":
-                exec_errors = (exec_errors or 0) + (1 if p.get("exit_code") not in (0, None) else 0)
+                cid = p.get("call_id")
+                code = p.get("exit_code")
+                if cid is not None and isinstance(code, int):
+                    failed[cid] = code != 0
+                    exec_seen.add(cid)
             continue
         if typ != "response_item":
             continue
         if ptype in ("function_call", "custom_tool_call", "local_shell_call"):
-            name = p.get("name") or ptype
+            name = p.get("name") if isinstance(p.get("name"), str) else ptype
             s["tool_calls"][name] += 1
+            if p.get("call_id") is not None:
+                call_names[p["call_id"]] = name
             cmd = None
             if ptype == "local_shell_call":
-                cmd = shell_command({"command": (p.get("action") or {}).get("command")})
-            elif ptype == "function_call" and name in ("shell", "exec_command", "container.exec", "shell_command"):
+                cmd = shell_command({"command": D(p.get("action")).get("command")})
+            elif ptype == "function_call" and name in SHELL_TOOLS:
                 cmd = shell_command(p.get("arguments"))
             if cmd:
-                s["commands"][cmd[:CMD_HEAD]] += 1
+                s["commands"][clean_cmd(cmd)] += 1
                 m = READ_CMD_RE.match(cmd)
                 if m:
                     s["reads"][m.group(1)] += 1
         elif ptype in ("function_call_output", "custom_tool_call_output"):
             out = p.get("output")
-            if codex_output_failed(out):
-                out_errors += 1
+            bad = codex_output_failed(out)
+            cid = p.get("call_id")
+            if cid is None:
+                if bad:
+                    loose_failures["?"] += 1
+            elif cid not in exec_seen:
+                failed[cid] = failed.get(cid, False) or bad
             if text_len(out) > LARGE_OUTPUT_CHARS:
                 s["large_outputs"] += 1
         elif ptype == "compaction":
-            s["compactions"] += 1
-    # 新形式があればそれだけを使う（両方を足すと二重計上になる）
+            compact["item"] += 1
+
+    # トークン: 新形式（record）があれば record を数え、それより前の旧形式の分だけ token_count から足す（二重計上しない）
     if records:
+        if first_thread and not count_out_of_range:
+            thread, usage = first_thread
+            before = {k: max(num(thread.get(k)) - num(usage.get(k)), 0) for k in USAGE_KEYS}
+            if any(before.values()):
+                add_codex_usage(s, pre_deltas[-1][0] if pre_deltas else "unknown", before)
+        else:
+            for m, u in pre_deltas:
+                add_codex_usage(s, m, u)
         for m, u in records:
             add_codex_usage(s, m, u)
     else:
-        for m, u in count_deltas:
+        for m, u in pre_deltas:
             add_codex_usage(s, m, u)
-    s["tool_errors"] = exec_errors if exec_errors is not None else out_errors
+    for cid, bad in failed.items():
+        if bad:
+            s["tool_errors"][call_names.get(cid, "?")] += 1
+    s["tool_errors"].update(loose_failures)
+    # 1回の圧縮が複数の形で書かれることがあるので、最も確かな compacted 行を優先し、無ければ他の最大を使う
+    s["compactions"] = compact["compacted"] or max(compact["event"], compact["item"])
     return s if (s["requests"] or s["user_prompts"]) else None
 
 
-READ_CMD_RE = re.compile(r"^(?:cat|sed -n \S+|head(?: -n ?\d+)?|tail(?: -n ?\d+)?|nl -ba)\s+(\S+)$")
-
-
-def load_codex(root, since, skipped):
+def load_codex(root, since, skipped, unreadable):
     files = {}
     for sub in ("sessions", "archived_sessions"):
         d = root / sub
         if not d.is_dir():
             continue
-        for p in sorted(list(d.glob("**/rollout-*.jsonl")) + list(d.glob("**/rollout-*.jsonl.zst"))):
+        cands = recent_files(list(d.glob("**/rollout-*.jsonl")) + list(d.glob("**/rollout-*.jsonl.zst")), since)
+        for p in sorted(cands):
             # active と archived、plain と圧縮の同一セッションは、plain の新しいほうを残す
-            key = p.name.removesuffix(".zst")
+            key = p.name[:-4] if p.name.endswith(".zst") else p.name
             cur = files.get(key)
             if cur is None or (cur.suffix == ".zst" and p.suffix != ".zst") or \
                     (cur.suffix == p.suffix and p.stat().st_mtime > cur.stat().st_mtime):
                 files[key] = p
     by_id = {}
     for p in files.values():
-        s = parse_codex_file(p, since, skipped)
+        try:
+            s = parse_codex_file(p, since, skipped)
+        except Exception as e:  # 1ファイルの破損で全体を止めない
+            unreadable.append(f"{p}: {type(e).__name__}")
+            continue
         # ファイル名が違っても session_meta の id が同じなら同じセッション。記録の多いほうを残す
         if s and (s["session_id"] not in by_id or s["requests"] > by_id[s["session_id"]]["requests"]):
             by_id[s["session_id"]] = s
@@ -439,35 +581,40 @@ def load_codex(root, since, skipped):
 # ---------------------------------------------------------------- 設定の静的な手がかり
 def count_lines(p):
     try:
-        return sum(1 for _ in open(p, encoding="utf-8", errors="replace"))
+        with open(p, encoding="utf-8", errors="replace") as f:
+            return sum(1 for _ in f)
     except OSError:
         return None
 
 
-def config_snapshot(cwd, claude_dirs, codex_dir):
+def read_json(p):
+    try:
+        return parse_json_maybe(p.read_text(encoding="utf-8", errors="replace")) or {}
+    except OSError:
+        return {}
+
+
+def config_snapshot(cwd, codex_dir):
     snap = {"instruction_files": [], "mcp_servers": {}}
+    cfg = pathlib.Path(os.environ.get("CLAUDE_CONFIG_DIR") or "~/.claude").expanduser()
     cands = [cwd / "CLAUDE.md", cwd / ".claude" / "CLAUDE.md", cwd / "CLAUDE.local.md", cwd / "AGENTS.md",
-             pathlib.Path("~/.claude/CLAUDE.md").expanduser(), codex_dir / "AGENTS.md"]
+             cfg / "CLAUDE.md", codex_dir / "AGENTS.md"]
     for p in cands:
         if p.is_file():
-            snap["instruction_files"].append({"path": str(p), "lines": count_lines(p),
-                                              "bytes": p.stat().st_size})
-    names = set()
-    for p in (cwd / ".mcp.json",):
-        obj = parse_json_maybe(p.read_text(encoding="utf-8")) if p.is_file() else None
-        names |= set((obj or {}).get("mcpServers", {}) or {})
-    cj = pathlib.Path("~/.claude.json").expanduser()
-    if cj.is_file():
-        obj = parse_json_maybe(cj.read_text(encoding="utf-8", errors="replace")) or {}
-        names |= set(obj.get("mcpServers", {}) or {})
-        names |= set(((obj.get("projects") or {}).get(str(cwd)) or {}).get("mcpServers", {}) or {})
+            snap["instruction_files"].append({"path": str(p), "lines": count_lines(p), "bytes": p.stat().st_size})
+    names = set(D(read_json(cwd / ".mcp.json").get("mcpServers")))
+    for cj in {cfg / ".claude.json", pathlib.Path("~/.claude.json").expanduser()}:
+        if cj.is_file():
+            obj = read_json(cj)
+            names |= set(D(obj.get("mcpServers")))
+            names |= set(D(D(D(obj.get("projects")).get(str(cwd))).get("mcpServers")))
     snap["mcp_servers"]["claude"] = sorted(names)
     toml = codex_dir / "config.toml"
     if toml.is_file():
         txt = toml.read_text(encoding="utf-8", errors="replace")
         snap["mcp_servers"]["codex"] = sorted(set(re.findall(r"^\[mcp_servers\.([^\].]+)\]", txt, re.M)))
-        snap["codex_config_keys"] = sorted(set(re.findall(r"^(model[a-z_]*|tool_output_token_limit|project_doc_max_bytes)\s*=",
-                                                      txt, re.M)))
+        snap["codex_config_keys"] = sorted(set(re.findall(
+            r"^(model[a-z_]*|tool_output_token_limit|project_doc_max_bytes)\s*=", txt, re.M)))
     return snap
 
 
@@ -480,7 +627,6 @@ def cache_hit(t):
 def session_view(s):
     t = s["tokens"]
     dur = (s["end"] - s["start"]).total_seconds() / 60 if s["start"] and s["end"] else None
-    calls = sum(s["tool_calls"].values())
     return {
         "agent": s["agent"],
         "session_id": s["session_id"],
@@ -494,12 +640,16 @@ def session_view(s):
         "cache_hit": cache_hit(t),
         "requests": s["requests"],
         "user_prompts": s["user_prompts"],
-        "tool_calls": calls,
+        "tool_calls": sum(s["tool_calls"].values()),
         "top_tools": s["tool_calls"].most_common(5),
-        "tool_errors": s["tool_errors"],
+        "tool_errors": sum(s["tool_errors"].values()),
+        "tool_errors_by_tool": s["tool_errors"].most_common(5),
+        "tool_rejected": s["tool_rejected"],
         "large_outputs": s["large_outputs"],
         "compactions": s["compactions"],
-        "idle_gaps": s["idle_gaps"],
+        "cache_misses": s["cache_misses"],
+        "cache_misses_after_idle": s["cache_misses_after_idle"],
+        "cache_ttl": dict(s["cache_ttl"]),
         "peak_context": s["peak_context"],
         "peak_context_ratio": round(s["peak_context_ratio"], 3) if s["peak_context_ratio"] else None,
         "models": dict(s["models"]),
@@ -510,9 +660,9 @@ def session_view(s):
     }
 
 
-def signals_for(v):
+def signals_for(v, peak_tokens):
     sig = []
-    if v["agent"] == "claude" and v["peak_context"] > CONTEXT_PEAK_TOKENS:
+    if v["agent"] == "claude" and v["peak_context"] > peak_tokens:
         sig.append("context_bloat")
     if v["agent"] == "codex" and (v["peak_context_ratio"] or 0) > CONTEXT_PEAK_RATIO:
         sig.append("context_bloat")
@@ -528,8 +678,8 @@ def signals_for(v):
         sig.append("large_tool_output")
     if v["tool_calls"] >= ERROR_RATE_MIN_CALLS and v["tool_errors"] / v["tool_calls"] > ERROR_RATE:
         sig.append("tool_errors")
-    if v["agent"] == "claude" and v["idle_gaps"] >= 3:
-        sig.append("idle_gaps")
+    if v["cache_misses"] >= CACHE_MISS_COUNT:
+        sig.append("cache_misses")
     return sig
 
 
@@ -537,18 +687,16 @@ def summarize(sessions):
     by_agent = {}
     for agent in sorted({s["agent"] for s in sessions}):
         ss = [s for s in sessions if s["agent"] == agent]
-        t = collections.Counter()
-        models = collections.Counter()
-        tools = collections.Counter()
-        daily = collections.Counter()
-        projects = collections.Counter()
-        efforts = collections.Counter()
+        t, models, tools, errs = (collections.Counter() for _ in range(4))
+        daily, projects, efforts, ttl = (collections.Counter() for _ in range(4))
         sub_tokens = 0
         for s in ss:
             t.update(s["tokens"])
             models.update(s["models"])
             tools.update(s["tool_calls"])
+            errs.update(s["tool_errors"])
             efforts.update(s["efforts"])
+            ttl.update(s["cache_ttl"])
             tot = sum(v for k, v in s["tokens"].items() if k != "reasoning")
             if s["start"]:
                 daily[s["start"].date().isoformat()] += tot
@@ -564,15 +712,20 @@ def summarize(sessions):
             "tokens": dict(t),
             "tokens_total": total,
             "cache_hit": cache_hit(t),
+            "cache_misses": sum(s["cache_misses"] for s in ss),
+            "cache_misses_after_idle": sum(s["cache_misses_after_idle"] for s in ss),
+            "cache_ttl": dict(ttl),
             "subagent_token_share": round(sub_tokens / total, 3) if total else None,
             "output_tokens_by_model": dict(models.most_common()),
             "efforts": dict(efforts),
             "tool_calls": calls,
-            "tool_error_rate": round(sum(s["tool_errors"] for s in ss) / calls, 3) if calls else None,
+            "tool_error_rate": round(sum(errs.values()) / calls, 3) if calls else None,
+            "tool_errors_by_tool": errs.most_common(10),
+            "tool_rejected": sum(s["tool_rejected"] for s in ss),
             "top_tools": tools.most_common(10),
             "compactions": sum(s["compactions"] for s in ss),
             "median_prompts_per_session": sorted(s["user_prompts"] for s in main)[len(main) // 2] if main else None,
-            "tokens_by_day": dict(sorted(daily.items())),
+            "tokens_by_day_utc": dict(sorted(daily.items())),
             "tokens_by_project": dict(projects.most_common(10)),
         }
     return by_agent
@@ -585,6 +738,8 @@ def main(argv=None):
     ap.add_argument("--project", help="cwd にこの文字列を含むセッションだけ")
     ap.add_argument("--claude-dir", help="Claude Code の projects ディレクトリ（既定: 自動検出）")
     ap.add_argument("--codex-dir", help="Codex のホーム（既定: $CODEX_HOME か ~/.codex）")
+    ap.add_argument("--context-peak", type=int, default=CONTEXT_PEAK_TOKENS,
+                    help="Claude の context_bloat の閾値（1M 文脈のモデルを主に使うなら上げる）")
     ap.add_argument("--top", type=int, default=TOP_SESSIONS, help="トークン上位セッションの件数")
     ap.add_argument("--format", choices=["json", "text"], default="json")
     a = ap.parse_args(argv)
@@ -595,39 +750,44 @@ def main(argv=None):
 
     croots = claude_roots(a.claude_dir)
     xroot = codex_root(a.codex_dir)
-    sessions = []
-    skipped = []
+    sessions, skipped, unreadable = [], [], []
     if a.agent in ("all", "claude"):
-        sessions += load_claude(croots, since)
+        sessions += load_claude(croots, since, unreadable)
     if a.agent in ("all", "codex"):
-        sessions += load_codex(xroot, since, skipped)
+        sessions += load_codex(xroot, since, skipped, unreadable)
     if a.project:
         sessions = [s for s in sessions if a.project in (s["project"] or "")]
 
     views = [session_view(s) for s in sessions]
     sig_count = collections.Counter()
     for v in views:
-        v["signals"] = signals_for(v)
+        v["signals"] = signals_for(v, a.context_peak)
         for x in v["signals"]:
             sig_count[(v["agent"], x)] += 1
     views.sort(key=lambda v: v["tokens_total"], reverse=True)
 
+    try:
+        config = config_snapshot(pathlib.Path.cwd(), xroot)
+    except Exception as e:  # 設定の手がかりは補助なので、読めなくても集計は出す
+        config = {"error": type(e).__name__}
     report = {
         "generated_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
         "period_days": a.days or None,
         "sources": {"claude": [str(r) for r in croots], "codex": str(xroot) if xroot.is_dir() else None},
         "thresholds": {"repeat_min": REPEAT_MIN, "large_output_chars": LARGE_OUTPUT_CHARS,
-                       "long_session_prompts": LONG_SESSION_PROMPTS, "context_peak_tokens": CONTEXT_PEAK_TOKENS,
-                       "context_peak_ratio": CONTEXT_PEAK_RATIO, "idle_gap_seconds": IDLE_GAP_SECONDS,
-                       "error_rate": ERROR_RATE},
+                       "long_session_prompts": LONG_SESSION_PROMPTS, "context_peak_tokens": a.context_peak,
+                       "context_peak_ratio": CONTEXT_PEAK_RATIO, "cache_miss_count": CACHE_MISS_COUNT,
+                       "idle_seconds": IDLE_SECONDS, "error_rate": ERROR_RATE},
         "summary": summarize(sessions),
         "signal_counts": {f"{k[0]}:{k[1]}": n for k, n in sorted(sig_count.items())},
         "top_sessions": views[: a.top],
-        "config": config_snapshot(pathlib.Path.cwd(), croots, xroot),
+        "config": config,
     }
     if skipped:
         report["unreadable_compressed"] = {"count": len(skipped), "hint": "zstd コマンドか Python 3.14+ があれば読める",
                                            "examples": skipped[:3]}
+    if unreadable:
+        report["unreadable"] = {"count": len(unreadable), "examples": unreadable[:3]}
     if not sessions:
         report["note"] = "対象期間にセッションが見つからなかった。--days 0 や --claude-dir/--codex-dir を確認する"
 
@@ -639,13 +799,18 @@ def main(argv=None):
     for agent, sm in report["summary"].items():
         print(f"\n[{agent}] セッション {sm['sessions']}（サブエージェント {sm['subagent_transcripts']}）"
               f" / トークン計 {sm['tokens_total']:,} / キャッシュ読込率 {sm['cache_hit']}"
-              f" / ツール失敗率 {sm['tool_error_rate']} / 圧縮 {sm['compactions']}")
+              f" / キャッシュミス {sm['cache_misses']} / ツール失敗率 {sm['tool_error_rate']} / 圧縮 {sm['compactions']}")
         print("  出力トークン（モデル別）:", ", ".join(f"{m} {n:,}" for m, n in sm["output_tokens_by_model"].items()))
+        if sm["tool_errors_by_tool"]:
+            print("  失敗の多いツール:", ", ".join(f"{n} {c}" for n, c in sm["tool_errors_by_tool"][:5]))
     print("\nシグナル（セッション数）:", ", ".join(f"{k}={n}" for k, n in report["signal_counts"].items()) or "なし")
     print("\nトークン上位セッション:")
     for v in report["top_sessions"]:
-        print(f"  {v['agent']:6} {v['tokens_total']:>12,}  {v['start'] or '?':.16}  {v['project'] or '?'}"
+        print(f"  {v['agent']:6} {v['tokens_total']:>12,}  {(v['start'] or '?')[:16]}  {v['project'] or '?'}"
               f"  [{', '.join(v['signals'])}]")
+    for k in ("unreadable", "unreadable_compressed"):
+        if k in report:
+            print(f"\n読めなかったファイル（{k}）: {report[k]['count']} 件")
     return 0
 
 
