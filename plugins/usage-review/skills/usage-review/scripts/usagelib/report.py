@@ -5,8 +5,8 @@ from . import rules
 from .aggregate import script_summary
 
 # 前後比較で並べる値（summarize のキー）
-COMPARE_KEYS = ("sessions", "tokens_total", "tokens_per_prompt", "cache_hit", "tool_error_rate", "compactions",
-                "subagent_token_share")
+COMPARE_KEYS = ("sessions", "tokens_total", "tokens_per_prompt", "cache_hit", "cache_misses",
+                "tool_error_rate", "compactions", "subagent_token_share")
 COMPARE_NOTE = "期間の長さ・作業内容が違えば値は動く。tokens_per_prompt（発話あたり）と率で比べ、合計値だけで効果を言わない"
 
 
@@ -38,6 +38,10 @@ def session_view(s):
         "tool_rejected": s.tool_rejected,
         "large_outputs": s.large_outputs,
         "compactions": s.compactions,
+        "cache_misses": s.cache_misses,
+        "cache_misses_after_idle": s.cache_misses_after_idle,
+        "cache_ttl": dict(s.cache_ttl),
+        "cache_miss_reasons": dict(s.cache_miss_reasons),
         "peak_context": s.peak_context,
         "peak_context_ratio": round(s.peak_context_ratio, 3) if s.peak_context_ratio else None,
         "models": dict(s.models),
@@ -76,6 +80,10 @@ def summarize_agent(ss):
         "tokens": dict(t),
         "tokens_total": total,
         "cache_hit": cache_hit(t),
+        "cache_misses": sum(s.cache_misses for s in ss),
+        "cache_misses_after_idle": sum(s.cache_misses_after_idle for s in ss),
+        "cache_ttl": dict(_sum(s.cache_ttl for s in ss)),
+        "cache_miss_reasons": dict(_sum(s.cache_miss_reasons for s in ss)),
         "subagent_token_share": round(sum(s.tokens_total for s in subs) / total, 3) if total else None,
         "output_tokens_by_model": dict(_sum(s.models for s in ss).most_common()),
         "efforts": dict(_sum(s.efforts for s in ss)),
@@ -133,7 +141,10 @@ def render_text(report, days):
     for agent, sm in report["summary"].items():
         lines.append(f"\n[{agent}] セッション {sm['sessions']}（サブエージェント {sm['subagent_transcripts']}）"
                      f" / トークン計 {sm['tokens_total']:,}（発話あたり {sm['tokens_per_prompt']:,}） / キャッシュ読込率 {sm['cache_hit']}"
+                     f" / キャッシュミス {sm['cache_misses']}（離席後 {sm['cache_misses_after_idle']}）"
                      f" / ツール失敗率 {sm['tool_error_rate']} / 圧縮 {sm['compactions']}")
+        if sm["cache_miss_reasons"]:
+            lines.append("  キャッシュミスの原因: " + ", ".join(f"{k} {n}" for k, n in sm["cache_miss_reasons"].items()))
         lines.append("  出力トークン（モデル別）: " + ", ".join(f"{m} {n:,}" for m, n in sm["output_tokens_by_model"].items()))
         if sm["tool_errors_by_tool"]:
             lines.append("  失敗の多いツール: " + ", ".join(f"{n} {c}" for n, c in sm["tool_errors_by_tool"][:5]))

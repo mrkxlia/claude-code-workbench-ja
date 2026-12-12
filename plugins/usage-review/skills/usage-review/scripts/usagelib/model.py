@@ -18,6 +18,8 @@ class Usage:
     cache_read: int = 0
     output: int = 0
     reasoning: Optional[int] = None   # Codex だけ（output に含まれる内数）
+    ttl: Optional[str] = None         # Claude のキャッシュ書込の保持時間（"1h" / "5m"）
+    miss_reason: Optional[str] = None  # Claude が記録したキャッシュミスの原因（diagnostics.cache_miss_reason）
 
     @property
     def context(self):
@@ -53,6 +55,7 @@ class Session:
     compactions: int = 0
     efforts: collections.Counter = _counter()
     peak_context_ratio: Optional[float] = None
+    detect_cache_misses: bool = False  # トークンの変化からキャッシュミスを推定する（Claude）
     native_file_tools: bool = False    # シェル以外に Read・Grep・Glob がある（Claude）。シェルでの読み取りを数える
     # 数える材料（パーサーが入れる。重複除去は済ませておく）
     usages: List[Usage] = field(default_factory=list)
@@ -65,6 +68,10 @@ class Session:
     models: collections.Counter = _counter()   # model -> 出力トークン
     requests: int = 0
     peak_context: int = 0
+    cache_misses: int = 0
+    cache_misses_after_idle: int = 0
+    cache_ttl: collections.Counter = _counter()
+    cache_miss_reasons: collections.Counter = _counter()
     tool_calls: collections.Counter = _counter()
     tool_errors: collections.Counter = _counter()
     tool_rejected: int = 0

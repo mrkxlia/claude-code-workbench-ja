@@ -11,6 +11,11 @@ CONTEXT_PEAK_TOKENS = 150000   # Claude: 1リクエストの入力（キャッ�
 CONTEXT_PEAK_RATIO = 0.8       # Codex: 入力 / model_context_window がこれを超えたら「膨張」
 FREQUENT_COMPACTION = 2        # 1セッションの圧縮がこれ以上なら「頻繁」
 
+# ---- キャッシュ（Claude） ----
+CACHE_MISS_MIN_CONTEXT = 10000  # 直前の文脈がこれ以上あるときだけキャッシュミスを判定する
+CACHE_MISS_COUNT = 3            # 1セッションのキャッシュミスがこれ以上なら signal
+IDLE_SECONDS = 300              # キャッシュミス直前の間隔がこれを超えたら「離席後の再開」として別に数える
+
 # ---- ツールの失敗 ----
 ERROR_RATE = 0.15              # ツール失敗率（ユーザーによる拒否は含めない）
 ERROR_RATE_MIN_CALLS = 10
@@ -52,6 +57,7 @@ SIGNALS = (
     ("large_tool_output", lambda v, peak: v["large_outputs"] > 0),
     ("tool_errors", lambda v, peak: v["tool_calls"] >= ERROR_RATE_MIN_CALLS
      and v["tool_errors"] / v["tool_calls"] > ERROR_RATE),
+    ("cache_misses", lambda v, peak: v["cache_misses"] >= CACHE_MISS_COUNT),
     ("inline_scripts", lambda v, peak: _habit(v, "inline_script", "throwaway_script_files") >= INLINE_SCRIPT_MIN
      or v["repeated_inline_scripts"] > 0),
     ("shell_for_builtin", lambda v, peak: _habit(v, "shell_read", "shell_search", "shell_find") >= SHELL_FOR_TOOL_MIN),

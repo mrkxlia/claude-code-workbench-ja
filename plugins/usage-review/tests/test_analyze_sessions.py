@@ -81,6 +81,34 @@ class ClaudeTest(unittest.TestCase):
 
 
 
+    def test_cache_miss_heuristic_and_idle(self):
+        write(self.root / "p/s.jsonl", [
+            user("hi"),
+            asst("m1", cr=0, cw=50000, ts="2026-12-09T10:00:01Z"),
+            asst("m2", cr=50000, cw=100, ts="2026-12-09T10:00:05Z"),
+            asst("m3", cr=0, cw=50200, ts="2026-12-09T11:30:00Z"),   # 離席後
+            asst("m4", cr=50200, cw=100, ts="2026-12-09T11:30:05Z"),
+            asst("m5", cr=1000, cw=49400, ts="2026-12-09T11:30:09Z"),  # 離席なし
+        ])
+        s = self.summary()
+        self.assertEqual((s["cache_misses"], s["cache_misses_after_idle"]), (2, 1))
+
+    def test_cache_miss_reason_from_diagnostics_wins(self):
+        a = asst("m2", cr=0, cw=50000, ts="2026-12-09T10:00:05Z")
+        a["message"]["diagnostics"] = {"cache_miss_reason": "tools_changed"}
+        write(self.root / "p/s.jsonl", [user("hi"), asst("m1", cr=0, cw=50000), a])
+        s = self.summary()
+        self.assertEqual(s["cache_misses"], 1)
+        self.assertEqual(s["cache_miss_reasons"], {"tools_changed": 1})
+
+    def test_cache_miss_reason_in_resumed_copy_counts_once(self):
+        a = asst("m1", cr=0, cw=50000)
+        a["message"]["diagnostics"] = {"cache_miss_reason": "tools_changed"}
+        write(self.root / "p/s1.jsonl", [user("hi"), a])
+        os.utime(self.root / "p/s1.jsonl", (1, 1))
+        write(self.root / "p/s2.jsonl", [user("hi"), a, user("again"), asst("m2")])
+        self.assertEqual(self.summary()["cache_miss_reasons"], {"tools_changed": 1})
+
     def test_thresholds_are_numbers_from_rules(self):
         t = run("--claude-dir", str(self.root), "--codex-dir", str(self.root), "--context-peak", "5")["thresholds"]
         self.assertEqual(t["context_peak_tokens"], 5)

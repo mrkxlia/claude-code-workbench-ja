@@ -51,7 +51,7 @@ class _Reader:
 
     def __init__(self, session):
         self.s = session
-        self.msgs = {}      # key -> [ts, model, usage（各値の最大）]
+        self.msgs = {}      # key -> [ts, model, usage（各値の最大）, キャッシュミスの原因]
         self.order = []     # 応答の key の並び。None は利用者の発話・中断（逐次呼び出しの区切り）
         self.calls = []     # (key, tool_use_id, ToolCall)
         self.results = {}   # tool_use_id -> (失敗, 拒否, 大きい)
@@ -65,12 +65,20 @@ class _Reader:
         if not u:
             scan.fmt.claude_assistant_without_usage += 1
         if key not in self.msgs:
-            self.msgs[key] = [parse_ts(d.get("timestamp")), model, {}]
+            self.msgs[key] = [parse_ts(d.get("timestamp")), model, {}, None]
             self.order.append(key)
-        best = self.msgs[key][2]
+        m = self.msgs[key]
+        reason = D(msg.get("diagnostics")).get("cache_miss_reason")
+        if isinstance(reason, str):
+            m[3] = reason
+        best = m[2]
         for k, v in u.items():
             if isinstance(v, (int, float)):
                 best[k] = max(best.get(k, 0), v)
+            elif k == "cache_creation" and isinstance(v, dict):
+                cc = best.setdefault("cache_creation", {})
+                for kk, vv in v.items():
+                    cc[kk] = max(cc.get(kk, 0), num(vv))
         content = msg.get("content")
         for c in content if isinstance(content, list) else []:
             if isinstance(c, dict) and c.get("type") == "tool_use":
@@ -108,10 +116,7 @@ class _Reader:
         new = {k for k in self.msgs if k not in scan.claude_seen}
         scan.claude_seen.update(k for k in self.msgs if k is not None)
         rows = sorted((m for k, m in self.msgs.items() if k in new), key=lambda m: m[0] or _EPOCH)
-        s.usages = [Usage(ts=ts, model=model, input_uncached=num(u.get("input_tokens")),
-                          cache_write=num(u.get("cache_creation_input_tokens")),
-                          cache_read=num(u.get("cache_read_input_tokens")), output=num(u.get("output_tokens")))
-                    for ts, model, u in rows]
+        s.usages = [_usage(*row) for row in rows]
         for key, tid, call in self.calls:
             if key in new:
                 call.error, call.rejected, big = self.results.get(tid, (False, False, False))
@@ -135,6 +140,14 @@ def _tool_call(c):
     return call
 
 
+def _usage(ts, model, u, reason):
+    cc = D(u.get("cache_creation"))
+    ttl = "1h" if num(cc.get("ephemeral_1h_input_tokens")) else "5m" if num(cc.get("ephemeral_5m_input_tokens")) else None
+    return Usage(ts=ts, model=model, input_uncached=num(u.get("input_tokens")),
+                 cache_write=num(u.get("cache_creation_input_tokens")), cache_read=num(u.get("cache_read_input_tokens")),
+                 output=num(u.get("output_tokens")), ttl=ttl, miss_reason=reason)
+
+
 def parse_file(path, scan):
     """1ファイルを1セッションとして読む（中身が無ければ None）。
 
@@ -143,7 +156,8 @@ def parse_file(path, scan):
     """
     is_sub_file = path.parent.name == "subagents"
     sid = path.stem if not is_sub_file else f"{path.parent.parent.name}/{path.stem}"
-    r = _Reader(Session(agent="claude", session_id=sid, file=str(path), subagent=is_sub_file, native_file_tools=True))
+    r = _Reader(Session(agent="claude", session_id=sid, file=str(path), subagent=is_sub_file,
+                         detect_cache_misses=True, native_file_tools=True))
     for d in iter_jsonl(path):
         ts = parse_ts(d.get("timestamp"))
         if isinstance(d.get("version"), str):

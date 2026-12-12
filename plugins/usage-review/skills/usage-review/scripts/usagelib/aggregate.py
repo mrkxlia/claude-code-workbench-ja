@@ -4,7 +4,7 @@ import os
 import re
 
 from .common import clean_cmd
-from .rules import SERIAL_RUN_MIN
+from .rules import CACHE_MISS_MIN_CONTEXT, IDLE_SECONDS, SERIAL_RUN_MIN
 
 READONLY_TOOLS = {"Read", "NotebookRead", "Grep", "Glob", "LS", "WebFetch", "WebSearch"}
 EDIT_TOOLS = {"Edit", "MultiEdit", "Write", "NotebookEdit"}
@@ -23,8 +23,9 @@ def finalize(s):
     return s
 
 
-# ---------------------------------------------------------------- トークン
+# ---------------------------------------------------------------- トークンとキャッシュ
 def count_usages(s):
+    prev_ctx, prev_ts = 0, None
     for u in s.usages:
         s.tokens["input_uncached"] += u.input_uncached
         s.tokens["cache_write"] += u.cache_write
@@ -35,6 +36,19 @@ def count_usages(s):
         s.models[u.model] += u.output
         s.requests += 1
         s.peak_context = max(s.peak_context, u.context)
+        if u.ttl:
+            s.cache_ttl[u.ttl] += 1
+        if u.miss_reason:
+            s.cache_miss_reasons[u.miss_reason] += 1
+        # 直前の文脈の大半を読めず、書き直している = キャッシュミス（圧縮直後は文脈が縮むので該当しない）
+        if s.detect_cache_misses and prev_ctx >= CACHE_MISS_MIN_CONTEXT and \
+                u.cache_read < prev_ctx * 0.5 and u.cache_write >= prev_ctx * 0.5:
+            s.cache_misses += 1
+            if u.ts and prev_ts and (u.ts - prev_ts).total_seconds() > IDLE_SECONDS:
+                s.cache_misses_after_idle += 1
+        prev_ctx, prev_ts = u.context, u.ts or prev_ts
+    if s.cache_miss_reasons:  # 本体が記録した原因があれば、推定よりそちらを正とする
+        s.cache_misses = sum(s.cache_miss_reasons.values())
 
 
 # ---------------------------------------------------------------- ツール呼び出し
