@@ -23,7 +23,7 @@ Claude Code のテーマから外れる独立ツール・サンプルは別リ�
 claude-code-workbench-ja/
 ├── README.md                  # 索引（プラグイン一覧・持たないもの・出典）
 ├── CLAUDE.md                  # このファイル
-├── .github/workflows/ci.yml   # CI（JSON 構文・SKILL.md/agent frontmatter 検査・shellcheck・BOM・version 差分・内部リンク）
+├── .github/workflows/ci.yml   # CI（JSON 構文・SKILL.md/agent frontmatter 検査・Python テスト・shellcheck・BOM・version 差分・内部リンク）
 ├── .claude-plugin/marketplace.json  # マーケットプレイス定義（名前: workbench-ja。エントリは name・source・category のみ）
 ├── plugins/<name>/            # 1プラグイン = 1ディレクトリ（公式標準レイアウト）
 │   ├── README.md              #   目的・使い方・ファイル構成・コピー導入の手順・出典
@@ -37,8 +37,8 @@ claude-code-workbench-ja/
     └── evals/                 #   主要スキルの期待挙動シナリオ
 ```
 
-現在のプラグインは marketplace.json に登録された11個（pipeline・cli-bridge・agent-review-panel・adoption-review・model-setup・
-feedback-rules・learning-coach・task-band・agent-flow・unstuck・watch-kit）。agent-flow・unstuck は上流を無改変で同梱している。
+現在のプラグインは marketplace.json に登録された12個（pipeline・cli-bridge・agent-review-panel・adoption-review・model-setup・
+feedback-rules・learning-coach・task-band・agent-flow・unstuck・usage-review・watch-kit）。agent-flow・unstuck は上流を無改変で同梱している。
 
 ---
 

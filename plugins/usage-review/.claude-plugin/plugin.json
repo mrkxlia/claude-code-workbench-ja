@@ -1,0 +1,20 @@
+{
+  "name": "usage-review",
+  "version": "0.1.0",
+  "description": "Claude Code と Codex CLI のトークン消費とセッション傾向（文脈の膨張・長いセッション・圧縮の反復・巨大なツール出力・同じファイルの読み直し・同じコマンドの反復・ツール別の失敗・キャッシュミス）を調べ、根拠の強さ（論文・公式・コミュニティ比較・指針）つきの改善策を提案するスキル1種（usage-review）。目的と制約（インストール可否・送信可否・OS）から本体の /usage と既存ツールを選んで集計を任せるのが既定で、使えない環境では同梱の集計スクリプト（標準ライブラリのみ・読み取り専用・ネットワーク不使用。変更日の前後比較つき）を使う。Codex の AGENTS.md・config.toml への差分案も出す。金額は計算しない。",
+  "author": {
+    "name": "mrkxlia",
+    "url": "https://github.com/mrkxlia"
+  },
+  "homepage": "https://github.com/mrkxlia/claude-code-workbench-ja/tree/main/plugins/usage-review",
+  "repository": "https://github.com/mrkxlia/claude-code-workbench-ja",
+  "license": "MIT",
+  "keywords": [
+    "usage",
+    "tokens",
+    "codex",
+    "analytics",
+    "cost",
+    "japanese"
+  ]
+}

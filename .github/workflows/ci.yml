@@ -280,6 +280,18 @@ jobs:
           print(f"OK: agent {checked} 件 / description 合計 {total_desc} 字（予算 {DESC_BUDGET} 字）")
           PY
 
+      - name: Python のテスト（plugins/*/tests）
+        # ログ形式の変化で集計が壊れたことに気づくためのテスト（usage-review の analyze_sessions.py 等）
+        run: |
+          set -e
+          n=0
+          for d in plugins/*/tests; do
+            ls "$d"/test_*.py >/dev/null 2>&1 || continue  # Python のテストがあるディレクトリだけ
+            python3 -B -m unittest discover -s "$d" -v
+            n=$((n+1))
+          done
+          echo "OK: テストディレクトリ $n 件"
+
       - name: shellcheck（plugins 配下の .sh）
         run: |
           # ubuntu-latest には shellcheck がプリインストールされている。
