@@ -16,7 +16,8 @@ JetBrains AI blog 2026-07、一次ページは未取得で検索要約経由）�
 
 ## 判断の順序
 
-1. **本体で足りるか** — Claude Code だけが対象なら `/usage` が、キャッシュミスと推定原因・TTL、スキル/サブエージェント/プラグイン/MCP 別の内訳、
+1. **同梱スクリプトで足りるか** — 無駄を見つけるだけなら足りる（人の操作・インストール・承認が要らない）。足りないのは金額・修正の自動適用・
+   継続監視で、そのときだけ以下を選ぶ。本体のスラッシュコマンドは人が打つもので、自動では使えない。参考に、Claude Code の `/usage` はキャッシュミスと推定原因・TTL、スキル/サブエージェント/プラグイン/MCP 別の内訳、
    利用の10%以上に関わる行動への推奨（`f` で適用）まで出す（v2.1.251〜2.1.305 で順次追加）。`/insights` は働き方の摩擦の HTML レポート。
    Codex の本体は `/status`・`/usage` で数字を出すが、診断・推奨は無い（[Claude Code costs](https://code.claude.com/docs/en/costs)、
    [Codex slash commands](https://developers.openai.com/codex/cli/slash-commands)）
