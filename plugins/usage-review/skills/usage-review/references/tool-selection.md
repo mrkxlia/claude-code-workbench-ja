@@ -24,6 +24,9 @@ JetBrains AI blog 2026-07、一次ページは未取得で検索要約経由）�
 2. **目的を1つに絞る** — 金額／上限のペース／無駄を見つけて直す／チームで継続監視
 3. **制約** — インストール（npx を含む）してよいか、ネットワーク送信を許すか、OS、ライセンス（社内利用か再配布か）
 4. **インストールできない** → このスキル同梱の `scripts/analyze_sessions.py`（標準ライブラリのみ・送信なし）
+5. **接続先が Azure（Microsoft Foundry・Azure OpenAI）** → 金額は Azure の Cost Management を正とする。ログのモデル名がデプロイ名だと、
+   ccusage・codeburn など名前から単価を引く道具は金額を誤るか0にする（トークン数は使える）。本体 `/usage` の金額もモデル名からの見積もりで、
+   プラン上限の表示と推奨はサブスクリプション向け。チームの継続監視は OpenTelemetry が接続先によらず使える（[Claude Code costs](https://code.claude.com/docs/en/costs)）
 
 ## 早見表（目的 × 対象）
 
