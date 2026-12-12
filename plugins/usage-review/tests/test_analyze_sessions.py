@@ -221,6 +221,112 @@ class CodexTest(unittest.TestCase):
         self.assertEqual(out["summary"]["codex"]["tokens"]["output"], 1)
 
 
+def call(mid, tid, name, inp, ts="2026-12-09T10:00:01Z"):
+    return asst(mid, ts=ts, content=[{"type": "tool_use", "id": tid, "name": name, "input": inp}])
+
+
+def result(tid, err=False, content="ok"):
+    return {"type": "user", "timestamp": "2026-12-09T10:00:02Z", "cwd": "/p",
+            "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": tid,
+                                                     "is_error": err, "content": content}]}}
+
+
+class HabitTest(unittest.TestCase):
+    """ツールの使い方の手がかり（その場のスクリプト・シェルでの読み取り・逐次呼び出し 等）。"""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = pathlib.Path(self.tmp.name) / "projects"
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def out(self):
+        return run("--agent", "claude", "--claude-dir", str(self.root))
+
+    def test_inline_scripts_shell_reads_sleep_and_recurring_setup(self):
+        script = "python3 - <<'PY'\nimport json\nprint(1)\nPY"
+        for n in range(3):
+            write(self.root / f"p/s{n}.jsonl", [user("hi"),
+                call(f"a{n}", f"t{n}a", "Bash", {"command": script}), result(f"t{n}a"),
+                call(f"b{n}", f"t{n}b", "Bash", {"command": "cd /p && cat a.txt | grep x && sed -n 1,5p b"}), result(f"t{n}b"),
+                call(f"c{n}", f"t{n}c", "Bash", {"command": "pip install -r req.txt && sleep 5"}), result(f"t{n}c"),
+                call(f"d{n}", f"t{n}d", "Bash", {"command": "cat > f.py <<'EOF'\ngrep x\nEOF"}), result(f"t{n}d")])
+        sm = self.out()["summary"]["claude"]
+        h = sm["habits"]
+        self.assertEqual(h["inline_script"], 3)
+        self.assertEqual(h["shell_read"], 3)       # 1コマンドに cat と sed があっても1回。heredoc の中の grep は数えない
+        self.assertNotIn("shell_search", h)         # パイプの後ろの grep はしぼり込みなので数えない
+        self.assertEqual((h["sleep_calls"], h["sleep_seconds"]), (3, 15))
+        self.assertEqual(sm["repeated_inline_scripts"][0]["runs"], 3)
+        self.assertEqual(sm["recurring_setup"], [["pip install -r req.txt", 3]])
+
+    def test_retry_read_after_edit_rewrite_and_throwaway_script(self):
+        write(self.root / "p/s.jsonl", [user("hi"),
+            call("m1", "t1", "Bash", {"command": "make"}), result("t1", err=True),
+            call("m2", "t2", "Bash", {"command": "make"}), result("t2"),
+            call("m3", "t3", "Read", {"file_path": "/p/a.py"}), result("t3"),
+            call("m4", "t4", "Write", {"file_path": "/p/a.py", "content": "x" * 50}), result("t4"),
+            call("m5", "t5", "Read", {"file_path": "/p/a.py"}), result("t5"),
+            call("m6", "t6", "Write", {"file_path": "/tmp/x/check.py", "content": "print()"}), result("t6"),
+            call("m7", "t7", "Bash", {"command": "python3 /tmp/x/check.py"}), result("t7")])
+        h = self.out()["summary"]["claude"]["habits"]
+        self.assertEqual(h["retry_after_error"], 1)
+        self.assertEqual(h["read_after_edit"], 1)
+        self.assertEqual((h["full_rewrite"], h["full_rewrite_chars"]), (1, 50))
+        self.assertEqual(h["throwaway_script_files"], 1)
+
+    def test_serial_read_only_calls_and_parallel_message_breaks_run(self):
+        rows = [user("hi")]
+        for n in range(3):
+            rows += [call(f"r{n}", f"r{n}", "Read", {"file_path": f"/p/{n}"}), result(f"r{n}")]
+        rows.append(asst("par", content=[{"type": "tool_use", "id": "x1", "name": "Read", "input": {"file_path": "/p/x"}},
+                                         {"type": "tool_use", "id": "x2", "name": "Grep", "input": {"pattern": "y"}}]))
+        rows += [call("g1", "g1", "Grep", {"pattern": "z"}), result("g1"), user("next"),
+                 call("g2", "g2", "Glob", {"pattern": "*"}), result("g2")]
+        write(self.root / "p/s.jsonl", rows)
+        self.assertEqual(self.out()["summary"]["claude"]["habits"]["serial_read_calls"], 3)
+
+    def test_resumed_copy_does_not_double_tool_calls_or_interrupts(self):
+        old = [user("hi"), call("m1", "t1", "Bash", {"command": "make"}), result("t1", err=True),
+               dict(user([{"type": "text", "text": "[Request interrupted by user]"}]), uuid="u1")]
+        write(self.root / "p/s1.jsonl", old)
+        os.utime(self.root / "p/s1.jsonl", (1, 1))
+        write(self.root / "p/s2.jsonl", old + [user("again"), call("m2", "t2", "Read", {"file_path": "/p/a"}), result("t2")])
+        sm = self.out()["summary"]["claude"]
+        self.assertEqual(sm["tool_calls"], 2)
+        self.assertEqual(sm["tool_errors_by_tool"], [["Bash", 1]])
+        self.assertEqual(sm["habits"]["interrupts"], 1)
+
+    def test_codex_inline_retry_abort_and_replayed_calls(self):
+        home = pathlib.Path(self.tmp.name) / "codex"
+        day = home / "sessions/2026/12/09"
+
+        def fc(cid, cmd):
+            return rl("response_item", {"type": "function_call", "name": "shell", "call_id": cid,
+                                        "arguments": json.dumps({"command": ["bash", "-lc", cmd]})})
+
+        def fo(cid, code):
+            return rl("response_item", {"type": "function_call_output", "call_id": cid,
+                                        "output": json.dumps({"output": "x", "metadata": {"exit_code": code}})})
+        head = [rl("session_meta", {"id": "c", "cwd": "/w"}), rl("event_msg", {"type": "user_message"}),
+                rl("event_msg", {"type": "token_count", "info": {"total_token_usage": {"input_tokens": 1, "output_tokens": 1}}})]
+        write(day / "rollout-c.jsonl", head + [
+            fc("1", "python3 -c 'print(1)'"), fo("1", 1), fc("2", "python3 -c 'print(1)'"), fo("2", 0),
+            fc("3", "cat a.txt"), fo("3", 0), rl("event_msg", {"type": "turn_aborted", "reason": "interrupted"})])
+        os.utime(day / "rollout-c.jsonl", (1, 1))
+        write(day / "rollout-d.jsonl", [rl("session_meta", {"id": "d", "cwd": "/w", "source": {"subagent": {}}}),
+                                        rl("event_msg", {"type": "user_message"}), fc("1", "python3 -c 'print(1)'"), fo("1", 1)])
+        out = run("--agent", "codex", "--codex-dir", str(home))
+        h = out["summary"]["codex"]["habits"]
+        self.assertEqual(h["inline_script"], 2)
+        self.assertEqual(h["retry_after_error"], 1)
+        self.assertEqual(h["interrupts"], 1)
+        self.assertNotIn("shell_read", h)          # Codex ではシェルが正規の読み取り手段
+        self.assertEqual(out["format_health"]["codex_replayed_calls"], 1)
+        self.assertEqual(out["summary"]["codex"]["tool_calls"], 3)
+
+
 class CompareTest(unittest.TestCase):
     def test_compare_at_splits_windows(self):
         with tempfile.TemporaryDirectory() as t:

@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import collections
 import datetime as dt
+import hashlib
 import json
 import os
 import pathlib
@@ -46,6 +47,29 @@ REJECT_RE = re.compile(r"doesn't want to proceed|tool use was rejected|was block
                        re.I)
 SECRET_RE = re.compile(r"(?i)((?:authorization|bearer|token|password|passwd|secret|api[_-]?key)\s*[:=]?\s*)\S+"
                        r"|\b(?:sk|ghp|gho|github_pat|xox[bp])[-_][A-Za-z0-9_-]{8,}")
+
+# ---- ツールの使い方（経験則。改善の候補を出すだけで、無駄と判定するものではない） ----
+INLINE_SCRIPT_MIN = 5       # 1セッションでその場で書いて実行したスクリプト（python -c・heredoc・使い捨てファイル）の数
+SHELL_FOR_TOOL_MIN = 10     # Claude: 専用ツール（Read・Grep・Glob）で済む読み取り・検索をシェルでした回数
+SERIAL_RUN_MIN = 3          # Claude: 読み取り専用ツール1つだけの応答がこれ以上続いたら「同時に呼べた候補」
+SERIAL_CALLS_MIN = 6        # その候補の呼び出しが1セッションでこれ以上なら signal
+RETRY_MIN = 2               # 失敗した呼び出しを、同じ入力のまま直後に繰り返した回数
+READ_AFTER_EDIT_MIN = 3     # Claude: 編集・書き込みの直後に同じファイルを読み直した回数
+FULL_REWRITE_MIN = 2        # Claude: 既に読んだ・書いたファイルを Write で丸ごと書き直した回数
+INTERRUPT_MIN = 3           # 利用者が応答を途中で止めた回数
+POLL_MIN = 3                # sleep を含むコマンドの回数
+SETUP_SESSIONS_MIN = 3      # 同じ準備コマンド（install 等）がこれ以上のセッションに出たら「毎回の準備」
+SMALL_SUBAGENT_CALLS = 2    # ツール呼び出しがこれ以下のサブエージェントを「小さな委任」として数える
+
+READONLY_TOOLS = {"Read", "NotebookRead", "Grep", "Glob", "LS", "WebFetch", "WebSearch"}
+EDIT_TOOLS = {"Edit", "MultiEdit", "Write", "NotebookEdit"}
+SCRIPT_EXT = (".py", ".js", ".mjs", ".ts", ".sh", ".rb", ".pl")
+INLINE_RE = re.compile(r"\b(?:python[0-9.]*|node|deno|bun|ruby|perl|php)(?:\s+-[A-Za-z]+)*\s+(?:-[ce]\b|-(?=\s|$)|<<)")
+HEREDOC_RE = re.compile(r"<<-?\s*(['\"]?)(\w+)\1([^\n]*)\n.*?^[ \t]*\2[ \t]*$", re.S | re.M)
+SEG_RE = re.compile(r"&&|\|\||;|\n")
+SLEEP_RE = re.compile(r"(?:^|[\s;&|(])sleep\s+(\d+(?:\.\d+)?)")
+SETUP_RE = re.compile(r"^(?:sudo\s+)?(?:pip3?|uv(?: pip)?|npm|pnpm|yarn|bun|apt-get|apt|brew|poetry|bundle|gem|composer|conda|mamba)"
+                      r"\s+(?:install|i|ci|sync|add)\b")
 
 
 def D(v):
@@ -136,7 +160,102 @@ def new_session(agent, sid, path):
         "reads": collections.Counter(),
         "commands": collections.Counter(),
         "efforts": collections.Counter(),
+        "habits": collections.Counter(),       # ツールの使い方の手がかり（command_habits 等が数える）
+        "script_hashes": collections.Counter(),  # その場のスクリプト本文のハッシュ（本文は持たない）
+        "setup_cmds": set(),
     }
+
+
+def strip_heredocs(cmd):
+    return HEREDOC_RE.sub(lambda m: "<<" + m.group(2) + m.group(3), cmd)
+
+
+def command_habits(s, cmd, shell_kinds):
+    """シェルコマンド1件から使い方の手がかりを数える。本文は出さず、同じスクリプトかの判定にハッシュだけ持つ。
+
+    shell_kinds: シェルでの読み取り・検索を数えるか（専用ツールがある Claude Code だけ True）。
+    """
+    h = s["habits"]
+    if INLINE_RE.search(cmd):
+        h["inline_script"] += 1
+        h["inline_script_lines"] += cmd.count("\n") + 1
+        s["script_hashes"][hashlib.sha1(re.sub(r"\s+", " ", cmd.strip()).encode()).hexdigest()[:10]] += 1
+    secs = SLEEP_RE.findall(cmd)
+    if secs:
+        h["sleep_calls"] += 1
+        h["sleep_seconds"] += int(sum(float(x) for x in secs))
+    kinds = set()
+    for seg in SEG_RE.split(strip_heredocs(cmd)):
+        head = seg.split("|")[0].strip()   # パイプの後ろ（grep でのしぼり込み等）は数えない
+        w = head.split()
+        if not w:
+            continue
+        if SETUP_RE.match(head):
+            s["setup_cmds"].add(clean_cmd(head))
+        if not shell_kinds:
+            continue
+        if w[0] in ("cat", "head", "tail", "less", "more", "nl") and not re.search(r"[<>]", head):
+            kinds.add("shell_read")
+        elif w[0] == "sed" and "-n" in w and not any(x.startswith("-i") for x in w):
+            kinds.add("shell_read")
+        elif w[0] in ("grep", "rg", "egrep", "ag"):
+            kinds.add("shell_search")
+        elif w[0] == "find" and not re.search(r"-exec|-delete", head):
+            kinds.add("shell_find")
+    for k in kinds:
+        h[k] += 1
+
+
+def finish_claude_calls(s, stt, new_keys):
+    """ツール呼び出しを、重複除去で残った応答の分だけ数える（再開で別ファイルにコピーされた履歴を二重に数えない）。"""
+    calls = [c for c in stt["calls"] if c[0] in new_keys]
+    res, h = stt["results"], s["habits"]
+    touched, script_files = set(), set()
+    for i, (key, tid, name, inp) in enumerate(calls):
+        s["tool_calls"][name] += 1
+        err, rej, large = res.get(tid, (False, False, False))
+        if rej:
+            s["tool_rejected"] += 1
+        elif err:
+            s["tool_errors"][name] += 1
+        if large:
+            s["large_outputs"] += 1
+        fp = inp.get("file_path") if isinstance(inp.get("file_path"), str) else None
+        if name in READ_TOOLS and fp:
+            s["reads"][fp] += 1
+        if name == "Bash" and isinstance(inp.get("command"), str):
+            cmd = inp["command"]
+            s["commands"][clean_cmd(cmd)] += 1
+            command_habits(s, cmd, shell_kinds=True)
+            for b in [b for b in script_files if b in cmd]:
+                h["throwaway_script_files"] += 1   # プロジェクト外に書いたスクリプトを実行した
+                script_files.discard(b)
+        nxt = calls[i + 1] if i + 1 < len(calls) else None
+        if err and not rej and nxt and nxt[2] == name and nxt[3] == inp:
+            h["retry_after_error"] += 1
+        if name in EDIT_TOOLS and fp and not err:
+            if name == "Write" and fp in touched:
+                h["full_rewrite"] += 1
+                h["full_rewrite_chars"] += len(inp["content"]) if isinstance(inp.get("content"), str) else 0
+            if nxt and nxt[2] in READ_TOOLS and nxt[3].get("file_path") == fp:
+                h["read_after_edit"] += 1
+            if name == "Write" and fp.endswith(SCRIPT_EXT) and not (s["project"] and fp.startswith(s["project"])):
+                script_files.add(os.path.basename(fp))
+        if fp:
+            touched.add(fp)
+    # 読み取り専用ツール1つだけの応答が続いた区間 = 1回の応答で同時に呼べた候補（前の結果に依存する読み取りも含む）
+    names = collections.defaultdict(list)
+    for key, _, name, _ in calls:
+        names[key].append(name)
+    run = 0
+    for k in stt["order"] + [None]:
+        n = names.get(k) if k in new_keys else None
+        if n is not None and len(n) == 1 and n[0] in READONLY_TOOLS:
+            run += 1
+            continue
+        if run >= SERIAL_RUN_MIN:
+            h["serial_read_calls"] += run
+        run = 0
 
 
 def touch_time(s, ts):
@@ -195,10 +314,12 @@ def parse_claude_file(path, since, seen, fmt, until=None):
     main = new_session("claude", sid, path)
     main["subagent"] = is_sub_file
     side = None
-    state = {}   # id(session) -> {"msgs": {key: [ts, model, usage]}, "tools": {tool_use_id: name}}
+    # id(session) -> msgs: {key: [ts, model, usage]}、calls: [(key, tool_use_id, name, input)]、
+    # order: 応答の key の並び（利用者の発話は None で区切る）、results: {tool_use_id: (失敗, 拒否, 大きい)}
+    state = {}
 
     def st(s):
-        return state.setdefault(id(s), {"msgs": {}, "tools": {}})
+        return state.setdefault(id(s), {"msgs": {}, "calls": [], "order": [], "results": {}})
 
     for d in iter_jsonl(path):
         ts = parse_ts(d.get("timestamp"))
@@ -240,6 +361,7 @@ def parse_claude_file(path, since, seen, fmt, until=None):
             msgs = st(s)["msgs"]
             if key not in msgs:
                 msgs[key] = [ts, model, {}]
+                st(s)["order"].append(key)
             pu = msgs[key][2]
             for k, v in u.items():
                 if isinstance(v, (int, float)):
@@ -252,37 +374,35 @@ def parse_claude_file(path, since, seen, fmt, until=None):
                 if not isinstance(c, dict) or c.get("type") != "tool_use":
                     continue
                 name = c.get("name") if isinstance(c.get("name"), str) else "?"
-                st(s)["tools"][c.get("id")] = name
-                s["tool_calls"][name] += 1
-                inp = D(c.get("input"))
-                if name in READ_TOOLS and isinstance(inp.get("file_path"), str):
-                    s["reads"][inp["file_path"]] += 1
-                if name == "Bash" and isinstance(inp.get("command"), str):
-                    s["commands"][clean_cmd(inp["command"])] += 1
+                st(s)["calls"].append((key, c.get("id"), name, D(c.get("input"))))
         else:  # user
             if d.get("isCompactSummary"):
                 continue
             if isinstance(content, str):
                 if not d.get("isMeta") and not content.startswith("<"):
                     s["user_prompts"] += 1
+                    st(s)["order"].append(None)
                 continue
             is_prompt = False
             for c in content if isinstance(content, list) else []:
                 if not isinstance(c, dict):
                     continue
                 if c.get("type") == "tool_result":
-                    if c.get("is_error"):
-                        if REJECT_RE.search(text_of(c.get("content"))):
-                            s["tool_rejected"] += 1
-                        else:
-                            s["tool_errors"][st(s)["tools"].get(c.get("tool_use_id"), "?")] += 1
-                    if text_len(c.get("content")) > LARGE_OUTPUT_CHARS:
-                        s["large_outputs"] += 1
-                elif c.get("type") == "text" and not d.get("isMeta") and \
-                        not str(c.get("text", "")).startswith("[Request interrupted"):
-                    is_prompt = True
+                    err = bool(c.get("is_error"))
+                    st(s)["results"][c.get("tool_use_id")] = (
+                        err, err and bool(REJECT_RE.search(text_of(c.get("content")))),
+                        text_len(c.get("content")) > LARGE_OUTPUT_CHARS)
+                elif c.get("type") == "text" and not d.get("isMeta"):
+                    if str(c.get("text", "")).startswith("[Request interrupted"):
+                        if d.get("uuid") not in seen:   # 再開でコピーされた行は数えない
+                            s["habits"]["interrupts"] += 1
+                            seen.add(d.get("uuid"))
+                        st(s)["order"].append(None)
+                    else:
+                        is_prompt = True
             if is_prompt:
                 s["user_prompts"] += 1
+                st(s)["order"].append(None)
 
     out = []
     for s in (main, side):
@@ -290,6 +410,7 @@ def parse_claude_file(path, since, seen, fmt, until=None):
             continue
         rows = sorted(((ts, m, u) for key, (ts, m, u) in st(s)["msgs"].items() if key not in seen),
                       key=lambda r: r[0] or dt.datetime.min.replace(tzinfo=dt.timezone.utc))
+        finish_claude_calls(s, st(s), {k for k in st(s)["msgs"] if k not in seen})
         seen.update(k for k in st(s)["msgs"] if k is not None)
         prev_ctx, prev_ts = 0, None
         for ts, model, u in rows:
@@ -451,6 +572,8 @@ def parse_codex_file(path, since, skipped, seen_responses, fmt, until=None):
     exec_seen = set()
     loose_failures = collections.Counter()  # call_id の無い出力の失敗
     compact = collections.Counter()
+    calls = []             # [(call_id, name, arguments)]（失敗の直後の同じ呼び出しを数えるため）
+    replayed = set()       # fork・サブエージェントに再生された親の呼び出し
     for d in iter_codex_lines(path, skipped):
         ts = parse_ts(d.get("timestamp"))
         typ = d.get("type")
@@ -526,6 +649,8 @@ def parse_codex_file(path, since, skipped, seen_responses, fmt, until=None):
                 s["user_prompts"] += 1
             elif ptype == "context_compacted":
                 compact["event"] += 1
+            elif ptype == "turn_aborted" and p.get("reason") in (None, "interrupted"):
+                s["habits"]["interrupts"] += 1
             elif ptype == "exec_command_end":
                 cid = p.get("call_id")
                 code = p.get("exit_code")
@@ -537,9 +662,17 @@ def parse_codex_file(path, since, skipped, seen_responses, fmt, until=None):
             continue
         if ptype in ("function_call", "custom_tool_call", "local_shell_call"):
             name = p.get("name") if isinstance(p.get("name"), str) else ptype
+            cid = p.get("call_id")
+            if isinstance(cid, str):
+                if "call:" + cid in seen_responses:
+                    fmt["codex_replayed_calls"] += 1
+                    replayed.add(cid)
+                    continue
+                seen_responses.add("call:" + cid)
             s["tool_calls"][name] += 1
-            if p.get("call_id") is not None:
-                call_names[p["call_id"]] = name
+            if cid is not None:
+                call_names[cid] = name
+            calls.append((cid, name, p.get("arguments") if "arguments" in p else p.get("action")))
             cmd = None
             if ptype == "local_shell_call":
                 cmd = shell_command({"command": D(p.get("action")).get("command")})
@@ -547,13 +680,16 @@ def parse_codex_file(path, since, skipped, seen_responses, fmt, until=None):
                 cmd = shell_command(p.get("arguments"))
             if cmd:
                 s["commands"][clean_cmd(cmd)] += 1
+                command_habits(s, cmd, shell_kinds=False)   # Codex はシェルが読み取りの正規の手段
                 m = READ_CMD_RE.match(cmd)
                 if m:
                     s["reads"][m.group(1)] += 1
         elif ptype in ("function_call_output", "custom_tool_call_output"):
             out = p.get("output")
-            bad = codex_output_failed(out)
             cid = p.get("call_id")
+            if cid in replayed:
+                continue
+            bad = codex_output_failed(out)
             if cid is None:
                 if bad:
                     loose_failures["?"] += 1
@@ -582,6 +718,9 @@ def parse_codex_file(path, since, skipped, seen_responses, fmt, until=None):
     for cid, bad in failed.items():
         if bad:
             s["tool_errors"][call_names.get(cid, "?")] += 1
+    for (cid, name, args), nxt in zip(calls, calls[1:]):
+        if cid is not None and failed.get(cid) and nxt[1:] == (name, args):
+            s["habits"]["retry_after_error"] += 1
     s["tool_errors"].update(loose_failures)
     # 1回の圧縮が複数の形で書かれることがあるので、最も確かな compacted 行を優先し、無ければ他の最大を使う
     s["compactions"] = compact["compacted"] or max(compact["event"], compact["item"])
@@ -698,6 +837,8 @@ def session_view(s):
         "efforts": dict(s["efforts"]),
         "repeated_reads": [(k, v) for k, v in s["reads"].most_common(5) if v >= REPEAT_MIN],
         "repeated_commands": [(k, v) for k, v in s["commands"].most_common(5) if v >= REPEAT_MIN],
+        "habits": dict(s["habits"]),
+        "repeated_inline_scripts": sum(1 for n in s["script_hashes"].values() if n >= 2),
         "file": s["file"],
     }
 
@@ -722,6 +863,19 @@ def signals_for(v, peak_tokens):
         sig.append("tool_errors")
     if v["cache_misses"] >= CACHE_MISS_COUNT:
         sig.append("cache_misses")
+    h = v["habits"]
+    if h.get("inline_script", 0) + h.get("throwaway_script_files", 0) >= INLINE_SCRIPT_MIN or v["repeated_inline_scripts"]:
+        sig.append("inline_scripts")
+    if h.get("shell_read", 0) + h.get("shell_search", 0) + h.get("shell_find", 0) >= SHELL_FOR_TOOL_MIN:
+        sig.append("shell_for_builtin")
+    for key, need, name in (("serial_read_calls", SERIAL_CALLS_MIN, "serial_calls"),
+                            ("retry_after_error", RETRY_MIN, "retry_after_error"),
+                            ("read_after_edit", READ_AFTER_EDIT_MIN, "read_after_edit"),
+                            ("full_rewrite", FULL_REWRITE_MIN, "full_rewrite"),
+                            ("interrupts", INTERRUPT_MIN, "interrupts"),
+                            ("sleep_calls", POLL_MIN, "polling")):
+        if h.get(key, 0) >= need:
+            sig.append(name)
     return sig
 
 
@@ -732,7 +886,16 @@ def summarize(sessions):
         t, models, tools, errs = (collections.Counter() for _ in range(4))
         daily, projects, efforts, ttl = (collections.Counter() for _ in range(4))
         sub_tokens = 0
+        habits, setup = collections.Counter(), collections.Counter()
+        scripts = {}   # hash -> [回数, セッション数, 例のセッション]
+        small = {"count": 0, "tokens_total": 0}
         for s in ss:
+            habits.update(s["habits"])
+            setup.update(s["setup_cmds"])
+            for k, n in s["script_hashes"].items():
+                e = scripts.setdefault(k, [0, 0, s["session_id"]])
+                e[0] += n
+                e[1] += 1
             t.update(s["tokens"])
             models.update(s["models"])
             tools.update(s["tool_calls"])
@@ -745,6 +908,9 @@ def summarize(sessions):
             projects[s["project"] or "?"] += tot
             if s["subagent"]:
                 sub_tokens += tot
+                if sum(s["tool_calls"].values()) <= SMALL_SUBAGENT_CALLS:
+                    small["count"] += 1
+                    small["tokens_total"] += tot
         total = sum(v for k, v in t.items() if k != "reasoning")
         calls = sum(tools.values())
         main = [s for s in ss if not s["subagent"]]
@@ -772,6 +938,12 @@ def summarize(sessions):
             "tokens_per_prompt": round(total / max(sum(s["user_prompts"] for s in ss), 1)),
             "tokens_by_day_utc": dict(sorted(daily.items())),
             "tokens_by_project": dict(projects.most_common(10)),
+            "habits": dict(habits),
+            "repeated_inline_scripts": sorted(
+                ({"hash": k, "runs": e[0], "sessions": e[1], "example_session": e[2]} for k, e in scripts.items() if e[0] >= 2),
+                key=lambda x: -x["runs"])[:10],
+            "recurring_setup": [[c, n] for c, n in setup.most_common(10) if n >= SETUP_SESSIONS_MIN],
+            "small_subagents": small,
         }
     return by_agent
 
@@ -779,7 +951,7 @@ def summarize(sessions):
 def new_fmt():
     return {"claude_versions": collections.Counter(), "claude_assistant_without_usage": 0,
             "codex_cli_versions": collections.Counter(), "codex_unknown_types": collections.Counter(),
-            "codex_replayed_records": 0}
+            "codex_replayed_records": 0, "codex_replayed_calls": 0}
 
 
 def collect(a, croots, xroot, since, until):
@@ -816,7 +988,8 @@ def fmt_view(fmt):
             "claude_assistant_without_usage": fmt["claude_assistant_without_usage"],
             "codex_cli_versions": dict(fmt["codex_cli_versions"].most_common(5)),
             "codex_unknown_types": dict(fmt["codex_unknown_types"]),
-            "codex_replayed_records": fmt["codex_replayed_records"]}
+            "codex_replayed_records": fmt["codex_replayed_records"],
+            "codex_replayed_calls": fmt["codex_replayed_calls"]}
 
 
 def main(argv=None):
@@ -888,7 +1061,11 @@ def main(argv=None):
         "thresholds": {"repeat_min": REPEAT_MIN, "large_output_chars": LARGE_OUTPUT_CHARS,
                        "long_session_prompts": LONG_SESSION_PROMPTS, "context_peak_tokens": a.context_peak,
                        "context_peak_ratio": CONTEXT_PEAK_RATIO, "cache_miss_count": CACHE_MISS_COUNT,
-                       "idle_seconds": IDLE_SECONDS, "error_rate": ERROR_RATE},
+                       "idle_seconds": IDLE_SECONDS, "error_rate": ERROR_RATE,
+                       "inline_script_min": INLINE_SCRIPT_MIN, "shell_for_tool_min": SHELL_FOR_TOOL_MIN,
+                       "serial_run_min": SERIAL_RUN_MIN, "serial_calls_min": SERIAL_CALLS_MIN, "retry_min": RETRY_MIN,
+                       "read_after_edit_min": READ_AFTER_EDIT_MIN, "full_rewrite_min": FULL_REWRITE_MIN,
+                       "interrupt_min": INTERRUPT_MIN, "poll_min": POLL_MIN, "setup_sessions_min": SETUP_SESSIONS_MIN},
         "summary": summarize(sessions),
         "signal_counts": {f"{k[0]}:{k[1]}": n for k, n in sorted(sig_count.items())},
         "top_sessions": views[: a.top],
@@ -915,6 +1092,15 @@ def main(argv=None):
         print("  出力トークン（モデル別）:", ", ".join(f"{m} {n:,}" for m, n in sm["output_tokens_by_model"].items()))
         if sm["tool_errors_by_tool"]:
             print("  失敗の多いツール:", ", ".join(f"{n} {c}" for n, c in sm["tool_errors_by_tool"][:5]))
+        if sm["habits"]:
+            print("  ツールの使い方:", ", ".join(f"{k} {n:,}" for k, n in sorted(sm["habits"].items())))
+        if sm["repeated_inline_scripts"]:
+            print("  同じスクリプトを繰り返し実行:", ", ".join(f"{x['hash']}×{x['runs']}" for x in sm["repeated_inline_scripts"][:5]))
+        if sm["recurring_setup"]:
+            print("  毎回の準備コマンド:", ", ".join(f"{c}（{n}セッション）" for c, n in sm["recurring_setup"][:5]))
+        if sm["small_subagents"]["count"]:
+            print(f"  小さな委任（ツール{SMALL_SUBAGENT_CALLS}回以下のサブエージェント）: {sm['small_subagents']['count']} 件"
+                  f" / {sm['small_subagents']['tokens_total']:,} トークン")
     print("\nシグナル（セッション数）:", ", ".join(f"{k}={n}" for k, n in report["signal_counts"].items()) or "なし")
     print("\nトークン上位セッション:")
     for v in report["top_sessions"]:

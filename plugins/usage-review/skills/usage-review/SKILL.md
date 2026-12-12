@@ -90,6 +90,8 @@ python3 "${CLAUDE_SKILL_DIR}/scripts/analyze_sessions.py" --days 30 --agent all
    トークンの数え方が違う（Codex の output は reasoning を含む）ので、合計値どうしで優劣を言わない
 5. コストの大半は入力側（キャッシュ読込を含む）にある。総トークンの多寡でコストを語らず、金額が要るなら委譲先か `/usage` の値を使う
 6. Codex が対象なら、`config.codex_config` と AGENTS.md の大きさから `config.toml`・AGENTS.md の差分案まで出す（既存の道具が出さない部分）
+7. ツールの使い方（`habits`・`repeated_inline_scripts`・`recurring_setup`・`small_subagents`）は根拠が弱いので、
+   同じハッシュのスクリプトや同じ準備コマンドのように**複数セッションで繰り返すもの**だけを、仕組み化（スクリプト・スキル・セットアップ）の提案にする
 
 ### Step 4 — 提案する
 
