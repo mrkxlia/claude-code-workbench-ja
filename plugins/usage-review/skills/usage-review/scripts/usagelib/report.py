@@ -2,6 +2,7 @@
 import collections
 
 from . import rules
+from .common import CMD_HEAD
 from .aggregate import script_summary
 
 # 前後比較で並べる値（summarize のキー）
@@ -47,7 +48,7 @@ def session_view(s):
         "models": dict(s.models),
         "efforts": dict(s.efforts),
         "repeated_reads": _repeated(s.reads),
-        "repeated_commands": _repeated(s.commands),
+        "repeated_commands": [(k[:CMD_HEAD], v) for k, v in _repeated(s.commands)],
         "habits": dict(s.habits),
         "repeated_inline_scripts": sum(1 for n in s.script_hashes.values() if n >= 2),
         "file": s.file,

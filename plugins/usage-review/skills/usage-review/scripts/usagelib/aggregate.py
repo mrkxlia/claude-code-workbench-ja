@@ -3,7 +3,7 @@ import hashlib
 import os
 import re
 
-from .common import clean_cmd
+from .common import clean_cmd, mask_secrets
 from .rules import CACHE_MISS_MIN_CONTEXT, IDLE_SECONDS, SERIAL_RUN_MIN
 
 READONLY_TOOLS = {"Read", "NotebookRead", "Grep", "Glob", "LS", "WebFetch", "WebSearch"}
@@ -68,7 +68,7 @@ def count_calls(s):
         if c.read_path:
             s.reads[c.read_path] += 1
         if c.command:
-            s.commands[clean_cmd(c.command)] += 1
+            s.commands[mask_secrets(c.command)] += 1   # 全体で見分ける（先頭が同じだけの別のコマンドを混ぜない）
             count_command(s, c.command)
             for b in [b for b in script_files if b in c.command]:
                 h["throwaway_script_files"] += 1   # プロジェクト外に書いたスクリプトを実行した

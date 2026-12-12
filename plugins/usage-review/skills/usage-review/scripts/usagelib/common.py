@@ -81,8 +81,12 @@ def text_of(content):
     return ""
 
 
+def mask_secrets(cmd):
+    return SECRET_RE.sub(lambda m: (m.group(1) or "") + "***", cmd.strip())
+
+
 def clean_cmd(cmd):
-    return SECRET_RE.sub(lambda m: (m.group(1) or "") + "***", cmd.strip())[:CMD_HEAD]
+    return mask_secrets(cmd)[:CMD_HEAD]
 
 
 def recent_files(paths, since):
