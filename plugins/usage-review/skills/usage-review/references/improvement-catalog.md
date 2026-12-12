@@ -34,7 +34,9 @@
 - 1件だけのセッションに出たシグナルは「傾向」と呼ばない。**複数セッションで繰り返すもの**から提案する
 - **総トークンでコストを語らない**。コストの大半は入力側（キャッシュ読込を含む）で、出力は1〜3割に過ぎないことが多い（A: effort の比較・
   [arXiv 2604.22750](https://arxiv.org/abs/2604.22750)）。金額が要るなら ccusage・`/usage`・codeburn の値を使う
-- 提案には必ず「確かめ方」を付ける: 変更日を決め、`--compare-at 変更日 --days 7` で `tokens_per_prompt`・失敗率などの前後を比べる
+- 提案には必ず「効いたと言える値」（`metric`）を付ける。適用はスキルが行い、7日後の次回実行で `--compare-at` により自動で前後を比べる
+- **人の操作に頼る改善策より、スキルが適用できる形を先に出す**（設定・指示ファイルの差分、スクリプト・フック・スキルの作成）。
+  下の表で `/clear` など人の操作が要るものは、適用できる案が無いときの補足に回す
 
 ## セッションのシグナル
 
@@ -64,13 +66,13 @@
 | `recurring_setup`（`summary`） | **D** | 同じ準備コマンド（`pip install`・`npm ci` 等）が3セッション以上に出る | クラウド環境ならセットアップスクリプト、ローカルなら SessionStart フック・Makefile の1ターゲットに寄せる。CLAUDE.md・AGENTS.md に「準備済み」と書くだけで足りることもある |
 
 **見ていないもの**: 利用者の言い直し・訂正（発話の本文を読まないと分からない）、読み取りどうしが本当に独立だったか、
-その場のスクリプトが既存のツールで本当に置き換えられたか。最後の2つは、上位セッションの該当箇所を本人と一緒に見て決める。
+その場のスクリプトが既存のツールで本当に置き換えられたか。最後の2つは、スキルが上位セッションの tool_use の入力（パス・コマンド）を見て判断し、結論だけを示す。
 
 ## 全体の傾向
 
 | 傾向（`summary`） | 根拠 | 改善策 |
 |---|---|---|
-| 上位モデル・高 effort に偏り、作業は軽い | **A** | effort は low→xhigh で解ける課題のコストが2.5〜5.3倍。**低く始めて検証で失敗したときだけ上げる**と、固定の最高 effort と同等の成果で約2割安い（effort の比較）。Codex CLI では medium→high で解決 +13件に対しコスト +46%（Codex の effort 比較）。Claude Code は `/effort`・`/model`、単純なサブエージェントは `model: haiku`（CC 公式）。Codex は `model_reasoning_effort` |
+| 上位モデル・高 effort に偏り、作業は軽い | **A** | effort は low→xhigh で解ける課題のコストが2.5〜5.3倍。**低く始めて検証で失敗したときだけ上げる**と、固定の最高 effort と同等の成果で約2割安い（effort の比較）。Codex CLI では medium→high で解決 +13件に対しコスト +46%（Codex の effort 比較）。Claude Code は settings.json の `model`、単純なサブエージェントは定義の `model: haiku`（CC 公式）。Codex は `model_reasoning_effort`。どれもスキルが差分を適用できる |
 | `subagent_token_share` が高い | **B** | サブエージェントが総トークンを減らすという対照実験は無い。エージェントチームは plan モードで通常の約7倍（CC 公式）。チームは小さく、Sonnet で、終わったら止める |
 | `tokens_by_day_utc` に突出した日がある | **D** | その日の上位セッションを個別に見る。同じ課題でも実行ごとに最大30倍ぶれる（arXiv 2604.22750）ので、1日だけの突出で結論を出さない |
 
@@ -86,11 +88,11 @@ Codex 本体は推奨を出さず、比べた既存ツールも Codex の設定�
 | `codex_config` に `tool_output_token_limit` が無く、`large_tool_output` が出ている | **B** | `tool_output_token_limit = <値>` の差分案を出す。値は上位セッションの出力サイズを見て決め、前後比較で確かめる |
 | `codex_config` に `model_auto_compact_token_limit` が無く、`context_bloat` が出ている | **B** | 自動圧縮の閾値を下げる差分案。圧縮は情報を落とすので、`frequent_compaction` が出ているなら逆効果になりうると添える |
 | `codex_config.model_reasoning_effort` が `high` 以上で、作業が軽い | **A** | 既定を `medium` にし、難しい作業だけ上げる（上の effort の行） |
-| MCP サーバーが多い | **B** | 使っていないものを `/mcp` で無効化、CLI で足りるものは CLI に（CC 公式）。Codex は `mcp_servers.<id>.enabled = false`（Codex 公式）。Claude Code はツール定義の遅延読み込み（tool search）が既定になり、定義の常駐コストは下がっている |
+| MCP サーバーが多い | **B** | 使っていないものを外す（スキルが `claude mcp remove <name>` か `.mcp.json` の差分で行う）、CLI で足りるものは CLI に（CC 公式）。Codex は `mcp_servers.<id>.enabled = false`（Codex 公式）。Claude Code はツール定義の遅延読み込み（tool search）が既定になり、定義の常駐コストは下がっている |
 
 ## 提案しないこと
 
 - **品質を落とす節約** — 難しい作業でのモデル・effort の引き下げ、必要な調査の省略。節約は「払ったが要らなかった」分だけを対象にする
 - **未計測の効果の断定** — 「〜%削減できる」と書かない。書けるのは根拠の論文・計測の値（条件つき）と、手元での前後比較の方法まで
 - **ツールの自己申告の節約額をそのまま信じること** — 委譲先の「measured」が何と比べた値かを確かめる
-- **設定の自動書き換え** — CLAUDE.md・AGENTS.md・settings・`config.toml` の変更は差分を示して確認を取る
+- **判断を得ない書き換え** — CLAUDE.md・AGENTS.md・settings・`config.toml` の変更は、差分を示して採否を聞いてからスキルが適用する
