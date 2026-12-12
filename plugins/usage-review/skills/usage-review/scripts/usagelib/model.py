@@ -18,8 +18,6 @@ class Usage:
     cache_read: int = 0
     output: int = 0
     reasoning: Optional[int] = None   # Codex だけ（output に含まれる内数）
-    ttl: Optional[str] = None         # Claude のキャッシュ書込の保持時間（"1h" / "5m"）
-    miss_reason: Optional[str] = None  # Claude が記録したキャッシュミスの原因（diagnostics.cache_miss_reason）
 
     @property
     def context(self):
@@ -48,17 +46,13 @@ class Session:
     session_id: str
     file: str
     project: Optional[str] = None
-    branch: Optional[str] = None
     subagent: bool = False
     start: Any = None
     end: Any = None
     user_prompts: int = 0
     compactions: int = 0
-    interrupts: int = 0
     efforts: collections.Counter = _counter()
     peak_context_ratio: Optional[float] = None
-    # エージェントごとの違い（パーサーが決める）
-    detect_cache_misses: bool = False  # トークンの変化からキャッシュミスを推定する（Claude）
     native_file_tools: bool = False    # シェル以外に Read・Grep・Glob がある（Claude）。シェルでの読み取りを数える
     # 数える材料（パーサーが入れる。重複除去は済ませておく）
     usages: List[Usage] = field(default_factory=list)
@@ -71,10 +65,6 @@ class Session:
     models: collections.Counter = _counter()   # model -> 出力トークン
     requests: int = 0
     peak_context: int = 0
-    cache_misses: int = 0
-    cache_misses_after_idle: int = 0
-    cache_ttl: collections.Counter = _counter()
-    cache_miss_reasons: collections.Counter = _counter()
     tool_calls: collections.Counter = _counter()
     tool_errors: collections.Counter = _counter()
     tool_rejected: int = 0
@@ -105,16 +95,12 @@ class FormatHealth:
     claude_assistant_without_usage: int = 0
     codex_cli_versions: collections.Counter = _counter()
     codex_unknown_types: collections.Counter = _counter()
-    codex_replayed_records: int = 0
-    codex_replayed_calls: int = 0
 
     def view(self):
         return {"claude_versions": dict(self.claude_versions.most_common(5)),
                 "claude_assistant_without_usage": self.claude_assistant_without_usage,
                 "codex_cli_versions": dict(self.codex_cli_versions.most_common(5)),
-                "codex_unknown_types": dict(self.codex_unknown_types),
-                "codex_replayed_records": self.codex_replayed_records,
-                "codex_replayed_calls": self.codex_replayed_calls}
+                "codex_unknown_types": dict(self.codex_unknown_types)}
 
 
 @dataclass
@@ -122,7 +108,7 @@ class Scan:
     """1回の読み取りの条件と、ファイルをまたいで持つ状態。"""
     since: Any = None
     until: Any = None
-    claude_seen: set = field(default_factory=set)   # message.id・利用者の行の uuid（再開でのコピーを二重に数えない）
+    claude_seen: set = field(default_factory=set)   # message.id（再開でのコピーを二重に数えない）
     codex_seen: set = field(default_factory=set)    # response_id と "call:" + call_id（fork・サブエージェントの再生分）
     unreadable: list = field(default_factory=list)
     compressed_skipped: list = field(default_factory=list)

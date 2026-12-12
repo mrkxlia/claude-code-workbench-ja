@@ -5,8 +5,8 @@ from . import rules
 from .aggregate import script_summary
 
 # 前後比較で並べる値（summarize のキー）
-COMPARE_KEYS = ("sessions", "tokens_total", "tokens_per_prompt", "cache_hit", "cache_misses",
-                "tool_error_rate", "compactions", "subagent_token_share")
+COMPARE_KEYS = ("sessions", "tokens_total", "tokens_per_prompt", "cache_hit", "tool_error_rate", "compactions",
+                "subagent_token_share")
 COMPARE_NOTE = "期間の長さ・作業内容が違えば値は動く。tokens_per_prompt（発話あたり）と率で比べ、合計値だけで効果を言わない"
 
 
@@ -20,15 +20,12 @@ def _repeated(counter):
 
 
 def session_view(s):
-    dur = (s.end - s.start).total_seconds() / 60 if s.start and s.end else None
     return {
         "agent": s.agent,
         "session_id": s.session_id,
         "project": s.project,
-        "branch": s.branch,
         "subagent": s.subagent,
         "start": s.start.isoformat() if s.start else None,
-        "duration_min": round(dur, 1) if dur is not None else None,
         "tokens": dict(s.tokens),
         "tokens_total": s.tokens_total,
         "cache_hit": cache_hit(s.tokens),
@@ -41,10 +38,6 @@ def session_view(s):
         "tool_rejected": s.tool_rejected,
         "large_outputs": s.large_outputs,
         "compactions": s.compactions,
-        "cache_misses": s.cache_misses,
-        "cache_misses_after_idle": s.cache_misses_after_idle,
-        "cache_ttl": dict(s.cache_ttl),
-        "cache_miss_reasons": dict(s.cache_miss_reasons),
         "peak_context": s.peak_context,
         "peak_context_ratio": round(s.peak_context_ratio, 3) if s.peak_context_ratio else None,
         "models": dict(s.models),
@@ -71,13 +64,11 @@ def summarize_agent(ss):
     tools, errs = _sum(s.tool_calls for s in ss), _sum(s.tool_errors for s in ss)
     calls = sum(tools.values())
     prompts = sum(s.user_prompts for s in ss)
-    daily, projects = collections.Counter(), collections.Counter()
+    daily = collections.Counter()
     for s in ss:
         if s.start:
             daily[s.start.date().isoformat()] += s.tokens_total
-        projects[s.project or "?"] += s.tokens_total
     subs = [s for s in ss if s.subagent]
-    small = [s for s in subs if sum(s.tool_calls.values()) <= rules.SMALL_SUBAGENT_CALLS]
     scripts = script_summary(ss)
     return {
         "sessions": len(main),
@@ -85,10 +76,6 @@ def summarize_agent(ss):
         "tokens": dict(t),
         "tokens_total": total,
         "cache_hit": cache_hit(t),
-        "cache_misses": sum(s.cache_misses for s in ss),
-        "cache_misses_after_idle": sum(s.cache_misses_after_idle for s in ss),
-        "cache_ttl": dict(_sum(s.cache_ttl for s in ss)),
-        "cache_miss_reasons": dict(_sum(s.cache_miss_reasons for s in ss)),
         "subagent_token_share": round(sum(s.tokens_total for s in subs) / total, 3) if total else None,
         "output_tokens_by_model": dict(_sum(s.models for s in ss).most_common()),
         "efforts": dict(_sum(s.efforts for s in ss)),
@@ -98,18 +85,15 @@ def summarize_agent(ss):
         "tool_rejected": sum(s.tool_rejected for s in ss),
         "top_tools": tools.most_common(10),
         "compactions": sum(s.compactions for s in ss),
-        "median_prompts_per_session": sorted(s.user_prompts for s in main)[len(main) // 2] if main else None,
         "user_prompts": prompts,
         "tokens_per_prompt": round(total / max(prompts, 1)),
         "tokens_by_day_utc": dict(sorted(daily.items())),
-        "tokens_by_project": dict(projects.most_common(10)),
         "habits": dict(_sum(s.habits for s in ss)),
         "repeated_inline_scripts": sorted(
             ({"hash": k, "runs": e[0], "sessions": e[1], "example_session": e[2]} for k, e in scripts.items() if e[0] >= 2),
             key=lambda x: -x["runs"])[:10],
         "recurring_setup": [[c, n] for c, n in _sum(s.setup_cmds for s in ss).most_common(10)
                             if n >= rules.SETUP_SESSIONS_MIN],
-        "small_subagents": {"count": len(small), "tokens_total": sum(s.tokens_total for s in small)},
     }
 
 
@@ -149,7 +133,7 @@ def render_text(report, days):
     for agent, sm in report["summary"].items():
         lines.append(f"\n[{agent}] セッション {sm['sessions']}（サブエージェント {sm['subagent_transcripts']}）"
                      f" / トークン計 {sm['tokens_total']:,}（発話あたり {sm['tokens_per_prompt']:,}） / キャッシュ読込率 {sm['cache_hit']}"
-                     f" / キャッシュミス {sm['cache_misses']} / ツール失敗率 {sm['tool_error_rate']} / 圧縮 {sm['compactions']}")
+                     f" / ツール失敗率 {sm['tool_error_rate']} / 圧縮 {sm['compactions']}")
         lines.append("  出力トークン（モデル別）: " + ", ".join(f"{m} {n:,}" for m, n in sm["output_tokens_by_model"].items()))
         if sm["tool_errors_by_tool"]:
             lines.append("  失敗の多いツール: " + ", ".join(f"{n} {c}" for n, c in sm["tool_errors_by_tool"][:5]))
@@ -160,10 +144,6 @@ def render_text(report, days):
                          + ", ".join(f"{x['hash']}×{x['runs']}" for x in sm["repeated_inline_scripts"][:5]))
         if sm["recurring_setup"]:
             lines.append("  毎回の準備コマンド: " + ", ".join(f"{c}（{n}セッション）" for c, n in sm["recurring_setup"][:5]))
-        small = sm["small_subagents"]
-        if small["count"]:
-            lines.append(f"  小さな委任（ツール{rules.SMALL_SUBAGENT_CALLS}回以下のサブエージェント）: {small['count']} 件"
-                         f" / {small['tokens_total']:,} トークン")
     lines.append("\nシグナル（セッション数）: "
                  + (", ".join(f"{k}={n}" for k, n in report["signal_counts"].items()) or "なし"))
     lines.append("\nトークン上位セッション:")

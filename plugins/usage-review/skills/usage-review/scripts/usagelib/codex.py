@@ -180,7 +180,6 @@ class _Calls:
         cid = p.get("call_id")
         if isinstance(cid, str):
             if "call:" + cid in scan.codex_seen:
-                scan.fmt.codex_replayed_calls += 1
                 self.replayed.add(cid)
                 return
             scan.codex_seen.add("call:" + cid)
@@ -257,9 +256,7 @@ def parse_file(path, scan):
         if typ == "token_usage_record":
             rid = p.get("response_id")
             if isinstance(rid, str) and rid in scan.codex_seen:
-                # fork・サブエージェントの rollout に親の記録が再生されたもの。全ファイルで1回だけ数える
-                scan.fmt.codex_replayed_records += 1
-                continue
+                continue  # fork・サブエージェントの rollout に再生された親の記録。全ファイルで1回だけ数える
             if isinstance(rid, str):
                 scan.codex_seen.add(rid)
             if in_range and isinstance(p.get("usage"), dict):
@@ -308,7 +305,6 @@ def _meta(s, p, scan):
         s.project = p["cwd"]
     if isinstance(p.get("cli_version"), str):
         scan.fmt.codex_cli_versions[p["cli_version"]] += 1
-    s.branch = D(p.get("git")).get("branch") or s.branch
     src = p.get("source")
     # SessionSource は lowercase の外部タグ: サブエージェントは {"subagent": ...}
     if (isinstance(src, dict) and "subagent" in src) or src == "subagent" or p.get("thread_source") == "subagent":
@@ -322,5 +318,3 @@ def _event(s, p, ptype, calls, compact):
         compact["event"] += 1
     elif ptype == "exec_command_end":
         calls.exec_end(p)
-    elif ptype == "turn_aborted" and p.get("reason") in (None, "interrupted"):
-        s.interrupts += 1

@@ -29,7 +29,7 @@ from usagelib.aggregate import finalize  # noqa: E402
 from usagelib.common import parse_ts  # noqa: E402
 from usagelib.model import Scan  # noqa: E402
 
-TOP_SESSIONS = 10
+TOP_SESSIONS = 10   # 出力するトークン上位セッションの件数
 
 
 def parse_args(argv):
@@ -42,7 +42,6 @@ def parse_args(argv):
     ap.add_argument("--context-peak", type=int, default=rules.CONTEXT_PEAK_TOKENS,
                     help="Claude の context_bloat の閾値（1M 文脈のモデルを主に使うなら上げる）")
     ap.add_argument("--compare-at", help="変更した日（YYYY-MM-DD, UTC）。その前後 --days 日ずつを比べる")
-    ap.add_argument("--top", type=int, default=TOP_SESSIONS, help="トークン上位セッションの件数")
     ap.add_argument("--format", choices=["json", "text"], default="json")
     a = ap.parse_args(argv)
     a.claude_roots = claude.roots(a.claude_dir)
@@ -89,7 +88,7 @@ def comparison_report(a, now):
 def period_report(a, now):
     since = now - dt.timedelta(days=a.days) if a.days > 0 else None
     sessions, scan = collect(a, since, None)
-    top, signal_counts = report.session_report(sessions, a.context_peak, a.top)
+    top, signal_counts = report.session_report(sessions, a.context_peak, TOP_SESSIONS)
     try:
         cfg = config.snapshot(pathlib.Path.cwd(), a.codex_root)
     except Exception as e:  # 設定の手がかりは補助なので、読めなくても集計は出す

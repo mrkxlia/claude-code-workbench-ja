@@ -11,11 +11,6 @@ CONTEXT_PEAK_TOKENS = 150000   # Claude: 1リクエストの入力（キャッ�
 CONTEXT_PEAK_RATIO = 0.8       # Codex: 入力 / model_context_window がこれを超えたら「膨張」
 FREQUENT_COMPACTION = 2        # 1セッションの圧縮がこれ以上なら「頻繁」
 
-# ---- キャッシュ（Claude） ----
-CACHE_MISS_MIN_CONTEXT = 10000  # 直前の文脈がこれ以上あるときだけキャッシュミスを判定する
-CACHE_MISS_COUNT = 3            # 1セッションのキャッシュミスがこれ以上なら signal
-IDLE_SECONDS = 300              # キャッシュミス直前の間隔がこれを超えたら「離席後の再開」として別に数える
-
 # ---- ツールの失敗 ----
 ERROR_RATE = 0.15              # ツール失敗率（ユーザーによる拒否は含めない）
 ERROR_RATE_MIN_CALLS = 10
@@ -26,12 +21,8 @@ SHELL_FOR_TOOL_MIN = 10        # Claude: 専用ツール（Read・Grep・Glob）
 SERIAL_RUN_MIN = 3             # Claude: 読み取り専用ツール1つだけの応答がこれ以上続いたら「同時に呼べた候補」
 SERIAL_CALLS_MIN = 6           # その候補の呼び出しが1セッションでこれ以上なら signal
 RETRY_MIN = 2                  # 失敗した呼び出しを、同じ入力のまま直後に繰り返した回数
-READ_AFTER_EDIT_MIN = 3        # Claude: 編集・書き込みの直後に同じファイルを読み直した回数
 FULL_REWRITE_MIN = 2           # Claude: 既に読んだ・書いたファイルを Write で丸ごと書き直した回数
-INTERRUPT_MIN = 3              # 利用者が応答を途中で止めた回数
-POLL_MIN = 3                   # sleep を含むコマンドの回数
 SETUP_SESSIONS_MIN = 3         # 同じ準備コマンド（install 等）がこれ以上のセッションに出たら「毎回の準備」
-SMALL_SUBAGENT_CALLS = 2       # ツール呼び出しがこれ以下のサブエージェントを「小さな委任」として数える
 
 
 def thresholds(**overrides):
@@ -61,16 +52,12 @@ SIGNALS = (
     ("large_tool_output", lambda v, peak: v["large_outputs"] > 0),
     ("tool_errors", lambda v, peak: v["tool_calls"] >= ERROR_RATE_MIN_CALLS
      and v["tool_errors"] / v["tool_calls"] > ERROR_RATE),
-    ("cache_misses", lambda v, peak: v["cache_misses"] >= CACHE_MISS_COUNT),
     ("inline_scripts", lambda v, peak: _habit(v, "inline_script", "throwaway_script_files") >= INLINE_SCRIPT_MIN
      or v["repeated_inline_scripts"] > 0),
     ("shell_for_builtin", lambda v, peak: _habit(v, "shell_read", "shell_search", "shell_find") >= SHELL_FOR_TOOL_MIN),
     ("serial_calls", lambda v, peak: _habit(v, "serial_read_calls") >= SERIAL_CALLS_MIN),
     ("retry_after_error", lambda v, peak: _habit(v, "retry_after_error") >= RETRY_MIN),
-    ("read_after_edit", lambda v, peak: _habit(v, "read_after_edit") >= READ_AFTER_EDIT_MIN),
     ("full_rewrite", lambda v, peak: _habit(v, "full_rewrite") >= FULL_REWRITE_MIN),
-    ("interrupts", lambda v, peak: _habit(v, "interrupts") >= INTERRUPT_MIN),
-    ("polling", lambda v, peak: _habit(v, "sleep_calls") >= POLL_MIN),
 )
 
 

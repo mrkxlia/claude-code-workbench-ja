@@ -78,39 +78,8 @@ class ClaudeTest(unittest.TestCase):
         write(self.root / "p/s.jsonl", [user("hi"), asst("m1", out=10, request_id="r1"), asst("m1", out=10)])
         self.assertEqual(self.summary()["tokens"]["output"], 10)
 
-    def test_old_sidechain_lines_become_subagent_session(self):
-        write(self.root / "p/main.jsonl", [user("hi"), asst("m1", out=1000),
-                                          user("sub", isSidechain=True), asst("m2", out=10, isSidechain=True)])
-        s = self.summary()
-        self.assertEqual((s["sessions"], s["subagent_transcripts"]), (1, 1))
 
-    def test_cache_miss_heuristic_and_idle(self):
-        write(self.root / "p/s.jsonl", [
-            user("hi"),
-            asst("m1", cr=0, cw=50000, ts="2026-12-09T10:00:01Z"),
-            asst("m2", cr=50000, cw=100, ts="2026-12-09T10:00:05Z"),
-            asst("m3", cr=0, cw=50200, ts="2026-12-09T11:30:00Z"),   # 離席後
-            asst("m4", cr=50200, cw=100, ts="2026-12-09T11:30:05Z"),
-            asst("m5", cr=1000, cw=49400, ts="2026-12-09T11:30:09Z"),  # 離席なし
-        ])
-        s = self.summary()
-        self.assertEqual((s["cache_misses"], s["cache_misses_after_idle"]), (2, 1))
 
-    def test_cache_miss_reason_from_diagnostics_wins(self):
-        a = asst("m2", cr=0, cw=50000, ts="2026-12-09T10:00:05Z")
-        a["message"]["diagnostics"] = {"cache_miss_reason": "tools_changed"}
-        write(self.root / "p/s.jsonl", [user("hi"), asst("m1", cr=0, cw=50000), a])
-        s = self.summary()
-        self.assertEqual(s["cache_misses"], 1)
-        self.assertEqual(s["cache_miss_reasons"], {"tools_changed": 1})
-
-    def test_cache_miss_reason_in_resumed_copy_counts_once(self):
-        a = asst("m1", cr=0, cw=50000)
-        a["message"]["diagnostics"] = {"cache_miss_reason": "tools_changed"}
-        write(self.root / "p/s1.jsonl", [user("hi"), a])
-        os.utime(self.root / "p/s1.jsonl", (1, 1))
-        write(self.root / "p/s2.jsonl", [user("hi"), a, user("again"), asst("m2")])
-        self.assertEqual(self.summary()["cache_miss_reasons"], {"tools_changed": 1})
 
     def test_thresholds_are_numbers_from_rules(self):
         t = run("--claude-dir", str(self.root), "--codex-dir", str(self.root), "--context-peak", "5")["thresholds"]
@@ -203,7 +172,6 @@ class CodexTest(unittest.TestCase):
         s = out["summary"]["codex"]
         self.assertEqual(s["tokens"]["output"], 15)
         self.assertEqual(s["subagent_transcripts"], 1)
-        self.assertEqual(out["format_health"]["codex_replayed_records"], 1)
 
     def test_errors_per_call_prefer_exec_end(self):
         rows = self.head("e") + [self.tok(1, 0, 1)]
@@ -257,24 +225,23 @@ class HabitTest(unittest.TestCase):
     def out(self):
         return run("--agent", "claude", "--claude-dir", str(self.root))
 
-    def test_inline_scripts_shell_reads_sleep_and_recurring_setup(self):
+    def test_inline_scripts_shell_reads_and_recurring_setup(self):
         script = "python3 - <<'PY'\nimport json\nprint(1)\nPY"
         for n in range(3):
             write(self.root / f"p/s{n}.jsonl", [user("hi"),
                 call(f"a{n}", f"t{n}a", "Bash", {"command": script}), result(f"t{n}a"),
                 call(f"b{n}", f"t{n}b", "Bash", {"command": "cd /p && cat a.txt | grep x && sed -n 1,5p b"}), result(f"t{n}b"),
-                call(f"c{n}", f"t{n}c", "Bash", {"command": "pip install -r req.txt && sleep 5"}), result(f"t{n}c"),
+                call(f"c{n}", f"t{n}c", "Bash", {"command": "pip install -r req.txt && make"}), result(f"t{n}c"),
                 call(f"d{n}", f"t{n}d", "Bash", {"command": "cat > f.py <<'EOF'\ngrep x\nEOF"}), result(f"t{n}d")])
         sm = self.out()["summary"]["claude"]
         h = sm["habits"]
         self.assertEqual(h["inline_script"], 3)
         self.assertEqual(h["shell_read"], 3)       # 1コマンドに cat と sed があっても1回。heredoc の中の grep は数えない
         self.assertNotIn("shell_search", h)         # パイプの後ろの grep はしぼり込みなので数えない
-        self.assertEqual((h["sleep_calls"], h["sleep_seconds"]), (3, 15))
         self.assertEqual(sm["repeated_inline_scripts"][0]["runs"], 3)
         self.assertEqual(sm["recurring_setup"], [["pip install -r req.txt", 3]])
 
-    def test_retry_read_after_edit_rewrite_and_throwaway_script(self):
+    def test_retry_rewrite_and_throwaway_script(self):
         write(self.root / "p/s.jsonl", [user("hi"),
             call("m1", "t1", "Bash", {"command": "make"}), result("t1", err=True),
             call("m2", "t2", "Bash", {"command": "make"}), result("t2"),
@@ -285,8 +252,7 @@ class HabitTest(unittest.TestCase):
             call("m7", "t7", "Bash", {"command": "python3 /tmp/x/check.py"}), result("t7")])
         h = self.out()["summary"]["claude"]["habits"]
         self.assertEqual(h["retry_after_error"], 1)
-        self.assertEqual(h["read_after_edit"], 1)
-        self.assertEqual((h["full_rewrite"], h["full_rewrite_chars"]), (1, 50))
+        self.assertEqual(h["full_rewrite"], 1)
         self.assertEqual(h["throwaway_script_files"], 1)
 
     def test_serial_read_only_calls_and_parallel_message_breaks_run(self):
@@ -300,7 +266,7 @@ class HabitTest(unittest.TestCase):
         write(self.root / "p/s.jsonl", rows)
         self.assertEqual(self.out()["summary"]["claude"]["habits"]["serial_read_calls"], 3)
 
-    def test_resumed_copy_does_not_double_tool_calls_or_interrupts(self):
+    def test_resumed_copy_does_not_double_tool_calls(self):
         old = [user("hi"), call("m1", "t1", "Bash", {"command": "make"}), result("t1", err=True),
                dict(user([{"type": "text", "text": "[Request interrupted by user]"}]), uuid="u1")]
         write(self.root / "p/s1.jsonl", old)
@@ -309,9 +275,8 @@ class HabitTest(unittest.TestCase):
         sm = self.out()["summary"]["claude"]
         self.assertEqual(sm["tool_calls"], 2)
         self.assertEqual(sm["tool_errors_by_tool"], [["Bash", 1]])
-        self.assertEqual(sm["habits"]["interrupts"], 1)
 
-    def test_codex_inline_retry_abort_and_replayed_calls(self):
+    def test_codex_inline_retry_and_replayed_calls(self):
         home = pathlib.Path(self.tmp.name) / "codex"
         day = home / "sessions/2026/12/09"
 
@@ -326,7 +291,7 @@ class HabitTest(unittest.TestCase):
                 rl("event_msg", {"type": "token_count", "info": {"total_token_usage": {"input_tokens": 1, "output_tokens": 1}}})]
         write(day / "rollout-c.jsonl", head + [
             fc("1", "python3 -c 'print(1)'"), fo("1", 1), fc("2", "python3 -c 'print(1)'"), fo("2", 0),
-            fc("3", "cat a.txt"), fo("3", 0), rl("event_msg", {"type": "turn_aborted", "reason": "interrupted"})])
+            fc("3", "cat a.txt"), fo("3", 0)])
         os.utime(day / "rollout-c.jsonl", (1, 1))
         write(day / "rollout-d.jsonl", [rl("session_meta", {"id": "d", "cwd": "/w", "source": {"subagent": {}}}),
                                         rl("event_msg", {"type": "user_message"}), fc("1", "python3 -c 'print(1)'"), fo("1", 1)])
@@ -334,10 +299,8 @@ class HabitTest(unittest.TestCase):
         h = out["summary"]["codex"]["habits"]
         self.assertEqual(h["inline_script"], 2)
         self.assertEqual(h["retry_after_error"], 1)
-        self.assertEqual(h["interrupts"], 1)
         self.assertNotIn("shell_read", h)          # Codex ではシェルが正規の読み取り手段
-        self.assertEqual(out["format_health"]["codex_replayed_calls"], 1)
-        self.assertEqual(out["summary"]["codex"]["tool_calls"], 3)
+        self.assertEqual(out["summary"]["codex"]["tool_calls"], 3)   # 子に再生された呼び出しは数えない
 
 
 class CompareTest(unittest.TestCase):
