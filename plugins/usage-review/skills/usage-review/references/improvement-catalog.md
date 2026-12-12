@@ -10,6 +10,7 @@
 - ツールの使い方のシグナル
 - 全体の傾向
 - 設定の静的な手がかり（Codex の処方を含む）
+- 接続先が Azure のとき（Microsoft Foundry・Azure OpenAI）
 - 提案しないこと
 
 **根拠の強さ**を各行に付ける。提案の順位はこの強さとトークン上位セッションでの寄与で決め、弱い根拠のものは「試して前後比較する」形でしか勧めない。
@@ -89,6 +90,24 @@ Codex 本体は推奨を出さず、比べた既存ツールも Codex の設定�
 | `codex_config` に `model_auto_compact_token_limit` が無く、`context_bloat` が出ている | **B** | 自動圧縮の閾値を下げる差分案。圧縮は情報を落とすので、`frequent_compaction` が出ているなら逆効果になりうると添える |
 | `codex_config.model_reasoning_effort` が `high` 以上で、作業が軽い | **A** | 既定を `medium` にし、難しい作業だけ上げる（上の effort の行） |
 | MCP サーバーが多い | **B** | 使っていないものを外す（スキルが `claude mcp remove <name>` か `.mcp.json` の差分で行う）、CLI で足りるものは CLI に（CC 公式）。Codex は `mcp_servers.<id>.enabled = false`（Codex 公式）。Claude Code はツール定義の遅延読み込み（tool search）が既定になり、定義の常駐コストは下がっている |
+
+## 接続先が Azure のとき（Microsoft Foundry・Azure OpenAI）
+
+ログの形と数え方は接続先によらず同じなので、集計はそのまま使える。違うのは次の点で、`config.providers` を見て判断する
+（スクリプトは旗の有無と接続先の種類だけを出し、API キー・リソース名・デプロイ名の値は読まない）。
+出典: [CC 公式 Microsoft Foundry](https://code.claude.com/docs/en/microsoft-foundry)・[CC 公式 costs](https://code.claude.com/docs/en/costs)・
+[Azure OpenAI で Codex を使う](https://learn.microsoft.com/en-us/azure/ai-foundry/openai/how-to/codex)（確認日 2026-12-12）。
+
+- **モデル名はデプロイ名のことがある**。`output_tokens_by_model` の名前は Azure 側で付けた名前として読み、モデルの性能や単価に結びつけない
+- **金額は Azure の請求（Cost Management）を正とする**。Claude Code は Foundry の利用を Anthropic に送らないので、Console・Analytics API には出ない
+- 本体の `/usage` のプラン上限・推奨（`f`）・`/usage-credits` はサブスクリプション向けで、API キー接続では前提にしない
+
+| `config.providers` の値 | 根拠 | 改善策 |
+|---|---|---|
+| `claude.provider` が `foundry`、`flags_set` に `ENABLE_PROMPT_CACHING_1H` が無く、`cache_misses_after_idle` が複数セッションで出る | **B** | Foundry のキャッシュ有効期間の既定は5分。settings.json の `env` に `"ENABLE_PROMPT_CACHING_1H": "1"` を足す差分案を出す。1時間のキャッシュ書き込みは5分より高く課金されるので、離席後のミスが繰り返すときだけ勧め、`cache_misses_after_idle` と `cache_hit` で前後比較する |
+| `claude.provider` が `foundry` で `flags_set` に `ANTHROPIC_DEFAULT_HAIKU_MODEL` が無い | **B** | Foundry では背景処理用の小さく速いモデルも、指定が無ければ主モデルで動く。Haiku のデプロイがあれば `ANTHROPIC_DEFAULT_HAIKU_MODEL` にその名前を設定する差分案を出す。デプロイ名は `az cognitiveservices account deployment list` が使えればその一覧から選択肢を作り、使えなければ AskUserQuestion の自由入力で受け取る。デプロイが無ければ作るかどうかの判断だけを求める |
+| `claude.provider` が `foundry` で `context_bloat` が出ている | **B（仕組み）／D（効果）** | Foundry の新しいモデルは既定で 1M の文脈で動き、圧縮が遅れて1リクエストの入力が膨らみやすい。`CLAUDE_CODE_DISABLE_1M_CONTEXT=1` で 200K に戻す案を「試して比べる」形でだけ出す（`tokens_per_prompt` と `frequent_compaction` で比較） |
+| `codex.azure` が true | **B** | `model` は Azure のデプロイ名。`model_provider`・`[model_providers.<id>]` はユーザーの `~/.codex/config.toml` でしか効かない（プロジェクトの `.codex/config.toml` では無視される）ので、差分案は `codex_config` のキー（effort・圧縮・出力上限）に留め、接続設定は変えない |
 
 ## 提案しないこと
 

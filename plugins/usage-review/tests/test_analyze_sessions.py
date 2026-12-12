@@ -12,6 +12,7 @@ import os
 import pathlib
 import tempfile
 import unittest
+from unittest import mock
 
 SCRIPT = pathlib.Path(__file__).resolve().parents[1] / "skills" / "usage-review" / "scripts" / "analyze_sessions.py"
 spec = importlib.util.spec_from_file_location("analyze_sessions", SCRIPT)
@@ -338,6 +339,59 @@ class HabitTest(unittest.TestCase):
         self.assertEqual(h["retry_after_error"], 1)
         self.assertNotIn("shell_read", h)          # Codex ではシェルが正規の読み取り手段
         self.assertEqual(out["summary"]["codex"]["tool_calls"], 3)   # 子に再生された呼び出しは数えない
+
+
+class ProviderTest(unittest.TestCase):
+    """Azure（Microsoft Foundry・Azure OpenAI）経由でも動き、キーや接続先の値を出さないこと。"""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.home = pathlib.Path(self.tmp.name)
+        self.cwd = os.getcwd()
+        os.chdir(self.tmp.name)  # 実行場所の .claude/settings.json を読まない
+        self.addCleanup(os.chdir, self.cwd)
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("CLAUDE_CODE_", "ANTHROPIC_", "ENABLE_"))}
+        env["CLAUDE_CONFIG_DIR"] = str(self.home / "claude")
+        patcher = mock.patch.dict(os.environ, env, clear=True)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def report(self, *extra):
+        write(self.home / "claude/projects/p/s.jsonl", [user("hi"), asst("m1", out=10)])
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            A.main(["--days", "0", "--claude-dir", str(self.home / "claude/projects"),
+                    "--codex-dir", str(self.home / "codex")] + list(extra))
+        return buf.getvalue()
+
+    def test_foundry_and_azure_codex_are_detected_without_values(self):
+        (self.home / "claude").mkdir(parents=True)
+        (self.home / "claude/settings.json").write_text(json.dumps({"env": {
+            "CLAUDE_CODE_USE_FOUNDRY": "1", "ANTHROPIC_FOUNDRY_RESOURCE": "myres-private",
+            "ANTHROPIC_FOUNDRY_API_KEY": "key-value-must-not-leak", "ANTHROPIC_DEFAULT_HAIKU_MODEL": "team-haiku"}}))
+        os.environ["ENABLE_PROMPT_CACHING_1H"] = "1"
+        (self.home / "codex").mkdir()
+        (self.home / "codex/config.toml").write_text(
+            'model = "my-deploy"\nmodel_provider = "azure"\n\n[model_providers.azure]\nname = "Azure OpenAI"\n'
+            'base_url = "https://myres-private.openai.azure.com/openai/v1"\nenv_key = "AZURE_OPENAI_API_KEY"\n')
+        out = self.report()
+        prov = json.loads(out)["config"]["providers"]
+        self.assertEqual(prov["claude"]["provider"], "foundry")
+        self.assertEqual(sorted(prov["claude"]["flags_set"]), ["ANTHROPIC_DEFAULT_HAIKU_MODEL", "ENABLE_PROMPT_CACHING_1H"])
+        self.assertEqual(prov["codex"], {"provider": "azure", "azure": True})
+        for secret in ("key-value-must-not-leak", "myres-private", "team-haiku"):
+            self.assertNotIn(secret, out)
+        self.assertIn("claude foundry", self.report("--format", "text"))
+
+    def test_defaults_are_direct_providers(self):
+        (self.home / "codex").mkdir()
+        (self.home / "codex/config.toml").write_text('model = "gpt-x"\n')
+        prov = json.loads(self.report())["config"]["providers"]
+        self.assertEqual(prov["claude"]["provider"], "anthropic")
+        self.assertEqual(prov["codex"], {"provider": "openai", "azure": False})
 
 
 class CompareTest(unittest.TestCase):

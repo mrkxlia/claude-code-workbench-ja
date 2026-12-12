@@ -139,6 +139,11 @@ def session_report(sessions, context_peak, top):
 # ---------------------------------------------------------------- テキスト
 def render_text(report, days):
     lines = ["期間: 直近%d日" % days if days else "期間: 全期間"]
+    prov = report.get("config", {}).get("providers", {})
+    if prov:
+        lines.append("接続先: " + ", ".join(
+            f"{a} {p['provider']}" + ("（Azure）" if p.get("azure") else "")
+            + (f"（設定済み: {', '.join(p['flags_set'])}）" if p.get("flags_set") else "") for a, p in prov.items()))
     for agent, sm in report["summary"].items():
         lines.append(f"\n[{agent}] セッション {sm['sessions']}（サブエージェント {sm['subagent_transcripts']}）"
                      f" / トークン計 {sm['tokens_total']:,}（発話あたり {sm['tokens_per_prompt']:,}） / キャッシュ読込率 {sm['cache_hit']}"

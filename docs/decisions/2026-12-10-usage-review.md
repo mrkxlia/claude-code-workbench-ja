@@ -150,3 +150,17 @@ codeburn・optimAIzr への委譲は npx の承認が要るので、金額・修
 設定の書き換え、効果の確かめはスキルが行う。人への問いは Step 4 の最後の1回（適用する改善策の複数選択）に集める。
 効果の確かめを人が覚えておかなくて済むよう、適用した改善策を `~/.claude/usage-review/applied.jsonl` に記録し、7日後の次回実行で
 `--compare-at` を自動で走らせる。改善策の表も、`/clear` など人の操作に頼る案より、スキルが適用できる差分を先に出す形にした。
+
+## Azure 経由の接続に対応する（2026-12-12）
+
+利用者の環境は Azure AI Foundry の API キーで接続している。Claude Code（Microsoft Foundry）でも Codex（Azure OpenAI の `model_provider`）でも、
+ローカルのログの形は接続先によらず同じなので、集計はそのまま動く。変えたのは判断の材料と処方だけ:
+
+- 設定の手がかりに接続先を足した（`config.providers`）。Claude Code は `CLAUDE_CODE_USE_FOUNDRY` 等の旗を環境変数と settings.json の `env` から、
+  Codex は `model_provider` と、その `base_url` のホストが Azure かどうかだけを見る。キー・リソース名・デプロイ名の値は読まず出さない
+- 改善策の表に Foundry 固有の処方を足した。既定のキャッシュ有効期間が5分であること（`ENABLE_PROMPT_CACHING_1H`）、
+  小さく速いモデルが指定なしでは主モデルで動くこと（`ANTHROPIC_DEFAULT_HAIKU_MODEL`）、新しいモデルが既定で 1M 文脈で動くこと
+- 金額は Azure の請求を正とする。ログのモデル名がデプロイ名だと、名前から単価を引く道具（ccusage 等）は金額を誤る
+
+どちらのエージェントを Azure で使うかは聞いていないので、両方に対応した。出典は [CC 公式 Microsoft Foundry](https://code.claude.com/docs/en/microsoft-foundry)・
+[Azure OpenAI で Codex を使う](https://learn.microsoft.com/en-us/azure/ai-foundry/openai/how-to/codex)（2026-12-12 取得）。機能追加なので version は 0.3.0 にした。

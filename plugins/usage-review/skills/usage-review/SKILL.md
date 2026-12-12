@@ -96,8 +96,11 @@ python3 "${CLAUDE_SKILL_DIR}/scripts/analyze_sessions.py" --days 30 --agent all
 4. Claude Code と Codex の両方があるときは、同じ種類の作業での差（キャッシュ率・圧縮回数・失敗率）を並べる。
    トークンの数え方が違う（Codex の output は reasoning を含む）ので、合計値どうしで優劣を言わない
 5. コストの大半は入力側（キャッシュ読込を含む）にある。総トークンの多寡でコストを語らず、金額が要るなら委譲先か `/usage` の値を使う
-6. Codex が対象なら、`config.codex_config` と AGENTS.md の大きさから `config.toml`・AGENTS.md の差分案まで出す（既存の道具が出さない部分）
-7. ツールの使い方（`habits`・`repeated_inline_scripts`・`recurring_setup`）は根拠が弱いので、
+   （接続先が Azure なら Azure の請求）
+6. `config.providers` で接続先を見る。Claude Code が `foundry`（Microsoft Foundry）か Codex が `azure` なら、improvement-catalog.md の
+   「接続先が Azure のとき」に従う（モデル名はデプロイ名として読む、金額は Azure の請求を正とする、`/usage` のプラン機能を前提にしない）
+7. Codex が対象なら、`config.codex_config` と AGENTS.md の大きさから `config.toml`・AGENTS.md の差分案まで出す（既存の道具が出さない部分）
+8. ツールの使い方（`habits`・`repeated_inline_scripts`・`recurring_setup`）は根拠が弱いので、
    同じハッシュのスクリプトや同じ準備コマンドのように**複数セッションで繰り返すもの**だけを、仕組み化（スクリプト・スキル・セットアップ）の提案にする
 
 ### Step 4 — 提案する
@@ -131,10 +134,12 @@ python3 "${CLAUDE_SKILL_DIR}/scripts/analyze_sessions.py" --days 30 --agent all
 | Codex のモデルが `unknown` | 古い版のログに `turn_context` が無い | モデル別の比較は保留し、合計だけを使う |
 | `unreadable` に件数がある | ファイルの破損・想定外の形式 | 読めた分だけで集計しているので、件数と例のパスを結果に書く |
 | `format_health` に Codex の未知の `type`、usage の無い Claude の応答がある | ログ形式が変わった可能性 | 読めた分で集計しているので、数字を断定せず「形式の変化の兆候」として書く。続くならスクリプトの更新が要る |
+| モデル名が見慣れない名前・ccusage 等の金額が0や不自然 | Azure 等の接続先で、ログのモデル名がデプロイ名になっている | モデル名で単価を引かない。金額は接続先の請求を正とする |
 | トークン計が `/usage`・ccusage と合わない | 数え方の違い（重複除去・期間の境界・reasoning の扱い） | 金額や絶対値はその道具の値を正とし、このスクリプトは傾向と比較に使う |
 
 ## やらないこと
 
-- 金額の計算（単価は変わる。金額は ccusage・本体 `/usage` に任せる）
+- 金額の計算（単価は変わる。金額は ccusage・本体 `/usage`、Azure 等の接続先ならその請求に任せる）
+- API キー・トークン・接続先の値を読むこと（接続先は旗の有無だけで判断する）
 - プロンプト・応答・ツール出力の本文の分析（中身の摩擦分析は本体の `/insights` に任せる）
 - 料金プランの比較、API の課金設定
