@@ -77,7 +77,7 @@ class Session:
     tool_rejected: int = 0
     large_outputs: int = 0
     reads: collections.Counter = _counter()
-    commands: collections.Counter = _counter()
+    commands: collections.Counter = _counter()  # コマンド全体（秘密は伏せ字）-> 回数。出力には先頭だけ出す
     habits: collections.Counter = _counter()
     script_hashes: collections.Counter = _counter()  # その場のスクリプト本文のハッシュ（本文は持たない）
     setup_cmds: set = field(default_factory=set)

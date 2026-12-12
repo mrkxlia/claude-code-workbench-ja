@@ -134,6 +134,15 @@ class ClaudeTest(unittest.TestCase):
                                         asst("m1", out=7)])
         self.assertEqual(self.summary()["tokens"]["output"], 7)
 
+    def test_commands_with_same_head_are_not_merged(self):
+        prefix = "cd /p/" + "x" * 90 + " && "
+        rows = [user("hi")]
+        for n, cmd in enumerate([prefix + "make a", prefix + "make b", prefix + "make c"] + ["make test"] * 3):
+            rows += [asst(f"m{n}", content=[{"type": "tool_use", "id": f"t{n}", "name": "Bash", "input": {"command": cmd}}])]
+        write(self.root / "p/s.jsonl", rows)
+        v = run("--agent", "claude", "--claude-dir", str(self.root))["top_sessions"][0]
+        self.assertEqual(v["repeated_commands"], [["make test", 3]])
+
     def test_secret_in_command_is_masked(self):
         tu = [{"type": "tool_use", "id": f"t{i}", "name": "Bash",
                "input": {"command": "curl -H 'Authorization: Bearer sk-abcdefghijklmnop' https://x"}} for i in range(3)]
