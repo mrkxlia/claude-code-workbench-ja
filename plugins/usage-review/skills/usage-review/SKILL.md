@@ -71,10 +71,7 @@ python3 "${CLAUDE_SKILL_DIR}/scripts/analyze_sessions.py" --days 30 --agent all
   `--context-peak 数値`（1M 文脈のモデルを主に使うなら `context_bloat` の閾値を上げる）
 - ログの場所は自動で探す（Claude Code: `CLAUDE_CONFIG_DIR`・`~/.claude/projects`・`~/.config/claude/projects`、
   Codex: `CODEX_HOME`・`~/.codex/sessions`・`archived_sessions`）。見つからなければ `--claude-dir`・`--codex-dir` を聞く
-- 出力の `unreadable_compressed` があれば、Codex の圧縮済みログ（`.jsonl.zst`）を読めていない。`zstd` の導入か Python 3.14+ を案内し、
-  読めなかった件数を結果に明記する。`unreadable` は壊れていて読めなかったファイルで、同じく件数を明記する
-- `format_health` に Codex の未知の `type`、usage の無い Claude の応答、`codex_replayed_records` が多く出ていたら、
-  ログ形式が変わった可能性がある。数字を断定せず、結果に「形式の変化の兆候」として書く
+- 出力に `unreadable`・`unreadable_compressed`・`format_health` の兆候があれば、下の Common Issues に従い、件数を結果に明記する
 - 変更の効果を確かめたいと言われたら `--compare-at 変更日 --days 7` で前後を比べる（`tokens_per_prompt` と率で見る。合計だけで言わない）
 - **このスキル自体のセッションも集計に入る**。直近1日など短い期間では、この会話の分を差し引いて読む
 
@@ -112,10 +109,10 @@ python3 "${CLAUDE_SKILL_DIR}/scripts/analyze_sessions.py" --days 30 --agent all
 | 症状 | 原因 | 対処 |
 |---|---|---|
 | `note`: セッションが見つからない | ログが既定外の場所にある／期間外 | `--days 0` で全期間、`--claude-dir`・`--codex-dir` で場所を指定 |
-| Codex の件数が少ない | 古いログが `.jsonl.zst` に圧縮されている | `unreadable_compressed` を確認し、`zstd` を入れるか Python 3.14+ で再実行 |
+| Codex の件数が少ない・`unreadable_compressed` がある | 古いログが `.jsonl.zst` に圧縮されている | `zstd` を入れるか Python 3.14+ で再実行。読めなかった件数を結果に書く |
 | Codex のモデルが `unknown` | 古い版のログに `turn_context` が無い | モデル別の比較は保留し、合計だけを使う |
 | `unreadable` に件数がある | ファイルの破損・想定外の形式 | 例のパスを確認する。読めた分だけで集計しているので、件数を結果に書く |
-| `format_health` に未知の `type` がある | Codex のログ形式が変わった | 読めた分で集計しているので、兆候として書く。続くならスクリプトの更新が要る |
+| `format_health` に Codex の未知の `type`、usage の無い Claude の応答、多くの `codex_replayed_records` がある | ログ形式が変わった可能性 | 読めた分で集計しているので、数字を断定せず「形式の変化の兆候」として書く。続くならスクリプトの更新が要る |
 | トークン計が `/usage`・ccusage と合わない | 数え方の違い（重複除去・期間の境界・reasoning の扱い） | 金額や絶対値はその道具の値を正とし、このスクリプトは傾向と比較に使う |
 
 ## やらないこと

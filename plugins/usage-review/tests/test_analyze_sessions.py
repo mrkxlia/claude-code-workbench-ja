@@ -104,6 +104,19 @@ class ClaudeTest(unittest.TestCase):
         self.assertEqual(s["cache_misses"], 1)
         self.assertEqual(s["cache_miss_reasons"], {"tools_changed": 1})
 
+    def test_cache_miss_reason_in_resumed_copy_counts_once(self):
+        a = asst("m1", cr=0, cw=50000)
+        a["message"]["diagnostics"] = {"cache_miss_reason": "tools_changed"}
+        write(self.root / "p/s1.jsonl", [user("hi"), a])
+        os.utime(self.root / "p/s1.jsonl", (1, 1))
+        write(self.root / "p/s2.jsonl", [user("hi"), a, user("again"), asst("m2")])
+        self.assertEqual(self.summary()["cache_miss_reasons"], {"tools_changed": 1})
+
+    def test_thresholds_are_numbers_from_rules(self):
+        t = run("--claude-dir", str(self.root), "--codex-dir", str(self.root), "--context-peak", "5")["thresholds"]
+        self.assertEqual(t["context_peak_tokens"], 5)
+        self.assertTrue(all(isinstance(v, (int, float)) for v in t.values()))
+
     def test_rejection_is_not_failure_and_errors_are_by_tool(self):
         tu = [{"type": "tool_use", "id": "t1", "name": "Bash", "input": {"command": "make"}},
               {"type": "tool_use", "id": "t2", "name": "Edit", "input": {}}]

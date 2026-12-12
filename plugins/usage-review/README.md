@@ -20,19 +20,17 @@ Claude Code と Codex CLI が手元に書くセッションログを読み、**�
 
 このスキル固有の役目は次の3つで、集計そのものではありません。
 
-- **値を改善策に結ぶ** — どのシグナルにどの対策が効くかを、根拠の強さで格付けした表で対応づける
-  （例: 古いツール出力を文脈に残さないことは対照比較でコスト約50%減、出力を絞るフックは逆にコスト増の比較もある）
+- **値を改善策に結ぶ** — どのシグナルにどの対策が効くかを、根拠の強さで格付けした表
+  （[`references/improvement-catalog.md`](skills/usage-review/references/improvement-catalog.md)）で対応づける
 - **Codex の設定への処方** — AGENTS.md・`config.toml` への差分案。Codex 本体も、比べた既存ツールも出さない
 - **インストールも送信もできない環境の代わり** — 同梱スクリプトで両エージェントを並べ、変更日の前後を比べる
-
-Claude Code だけが対象なら、本体の `/usage` がキャッシュミスの原因・内訳・推奨まで出すので、まずそちらを使います。
 
 ## 収録物
 
 | 種類 | 名前 | 中身 |
 |---|---|---|
 | スキル | `usage-review` | 目的と制約の確認 → 道具と経路の選定 → 集計（委譲か同梱スクリプト）→ 診断 → 改善策（各件に根拠の値・出典と強さ・効果の確かめ方） |
-| スクリプト | `skills/usage-review/scripts/analyze_sessions.py` | 両方のログを読み取り専用・ネットワーク不使用で集計し JSON を出す（Python 3.9+・標準ライブラリのみ） |
+| スクリプト | `skills/usage-review/scripts/analyze_sessions.py`（中身は `usagelib/`） | 両方のログを読み取り専用・ネットワーク不使用で集計し JSON を出す（Python 3.9+・標準ライブラリのみ） |
 | テスト | `tests/test_analyze_sessions.py` | 匿名のテスト用ログで数え方を固定する。CI で実行（配信はされるが動作には使わない） |
 
 フックはありません（導入しても勝手には動きません）。
@@ -53,7 +51,7 @@ Claude Code だけが対象なら、本体の `/usage` がキャッシュミス�
 **出さないもの**: プロンプト・応答・ツール出力の本文（件数とサイズだけ）、金額（単価は変わるので ccusage や `/usage` に任せる）。
 コマンドは先頭80字だけ出し、トークン・パスワードらしい値は伏せ字にします（パターン照合なので完全ではありません）。
 
-シグナルの閾値はスクリプト冒頭の定数で、経験則です（公式値ではありません）。
+シグナルの閾値は `scripts/usagelib/rules.py` の定数で、経験則です（公式値ではありません）。
 
 ## 導入
 
@@ -110,7 +108,14 @@ usage-review/
 │   └── usage-review/
 │       ├── SKILL.md                          # /usage-review（手順の正本）
 │       ├── scripts/
-│       │   └── analyze_sessions.py           # 集計（標準ライブラリのみ）
+│       │   ├── analyze_sessions.py           # 集計の入口（引数と出力）
+│       │   └── usagelib/
+│       │       ├── claude.py・codex.py       # ログの読み取り（エージェントごと）→ 共通の形に直す
+│       │       ├── model.py                  # 共通の形（Usage・ToolCall・Session）
+│       │       ├── aggregate.py              # 数え方（トークン・キャッシュ・ツールの使い方）
+│       │       ├── rules.py                  # 閾値とシグナルの規則
+│       │       ├── report.py・config.py      # 出力の形・設定の手がかり
+│       │       └── common.py
 │       └── references/
 │           ├── tool-selection.md             # 目的 × 制約 → 道具と経路（確認日つき・30日で引き直す）
 │           └── improvement-catalog.md        # シグナル → 改善策（根拠の強さ A〜D つき）
