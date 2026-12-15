@@ -75,6 +75,14 @@ def iso_now():
 
 def _scalar(s):
     s = s.strip()
+    # 行末コメント（`count: 6  # 6回目`）を落とす。PyYAML と同じく、# の前に空白があるときだけ
+    # コメントとみなす（クオート内の # や `a#b` は値の一部）。
+    if s[:1] in "'\"":
+        m = re.match(r"""('(?:[^']|'')*'|"(?:[^"\\]|\\.)*")\s*(?:#.*)?$""", s)
+        if m:
+            s = m.group(1)
+    else:
+        s = re.sub(r"\s+#.*$", "", s)
     if len(s) >= 2 and s[0] == s[-1] and s[0] in "'\"":
         inner = s[1:-1]
         return inner.replace("''", "'") if s[0] == "'" else inner
@@ -347,7 +355,8 @@ def capture_candidate(payload):
     if not d:
         return 0, 0
     path = os.path.join(d, ".candidates.jsonl")
-    prompt = str(payload.get("user_prompt") or "")
+    # UserPromptSubmit の入力でユーザーの発言が入るのは prompt（旧実装の user_prompt も受ける）
+    prompt = str(payload.get("prompt") or payload.get("user_prompt") or "")
     excerpt = " ".join(prompt.split())[:300]
     captured = 0
     if excerpt and any(rx_search(p, prompt) for p in CORRECTION_PATTERNS):
@@ -582,9 +591,8 @@ def cmd_guard(payload):
             "hookEventName": "PreToolUse", "permissionDecision": "ask",
             "permissionDecisionReason": reason + "\n（正当な理由があるなら人間が承認できます）"}})
     else:
-        emit({"hookSpecificOutput": {
-            "hookEventName": "PreToolUse",
-            "systemMessage": "フィードバックルールの警告（暫定ルールのため停止はしません）:\n" + reason}})
+        # systemMessage はフック出力の最上位のフィールド（hookSpecificOutput の中に入れると無視される）
+        emit({"systemMessage": "フィードバックルールの警告（暫定ルールのため停止はしません）:\n" + reason})
     return 0
 
 
@@ -600,7 +608,9 @@ def changed_files(session_id):
             except OSError:
                 pass
     files = []
-    for args in (["git", "diff", "--name-only", "HEAD"],
+    # --relative: プロジェクトが git リポジトリのサブディレクトリでも、ls-files と同じく
+    # プロジェクトからの相対パスで返させる（無いとリポジトリ基準のパスになり isfile で落ちる）
+    for args in (["git", "diff", "--name-only", "--relative", "HEAD"],
                  ["git", "ls-files", "--others", "--exclude-standard"]):
         try:
             r = subprocess.run(args, cwd=project_root(), capture_output=True,
@@ -705,6 +715,10 @@ def cmd_stop_check(payload):
     reason = "\n".join(lines)
 
     if worst in ("block", "deny"):
+        # stop_hook_active が偽＝このフックのブロックで続いているのではない新しい停止。
+        # 前のターンが中断されて残った回数を持ち越さないよう、ここで数え直す
+        if ap and not payload.get("stop_hook_active"):
+            clear_attempts(ap)
         attempts = bump_attempts(ap) if ap else 1
         if attempts > MAX_STOP_ATTEMPTS:
             sys.stderr.write(
@@ -721,9 +735,8 @@ def cmd_stop_check(payload):
         }, ensure_ascii=False) + "\n")
         return 0
 
-    emit({"hookSpecificOutput": {
-        "hookEventName": "Stop",
-        "systemMessage": "フィードバックルールの警告（暫定ルールのため停止はしません）:\n" + reason}})
+    # Stop には hookSpecificOutput が無い。警告は最上位の systemMessage で出す
+    emit({"systemMessage": "フィードバックルールの警告（暫定ルールのため停止はしません）:\n" + reason})
     return 0
 
 
