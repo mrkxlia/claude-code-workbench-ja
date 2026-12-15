@@ -67,6 +67,7 @@
     }
   ],
   "renames": {
+    "sonnet-setup": "model-setup",
     "kiro-bridge": "cli-bridge",
     "codex-bridge": null,
     "codebase-setup": null,

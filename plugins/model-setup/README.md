@@ -6,8 +6,8 @@
 **公式ガイドや本体機能で足りるものは持ちません。** 公式プロンプトガイドのスニペットは原文で貼り、計画は Plan モード、
 並列化は本体の委譲・`/batch`、完了まで回すのは `/goal`、タスク管理は [Backlog.md](https://github.com/MrLesk/Backlog.md) に任せます。
 
-> **旧名 `sonnet-setup` からの改名**: 旧プラグインを導入済みの場合は `claude plugin uninstall sonnet-setup` →
-> `claude plugin install model-setup@workbench-ja` で入れ替えてください。
+> **`sonnet-setup` を入れていた場合**: マーケットプレイスの `renames` で `model-setup` に引き継がれます。リモートソースでは
+> `plugin-cache-miss` になるため、`/plugin install model-setup@workbench-ja` を一度だけ実行してください。
 
 ## 何が入っているか
 
