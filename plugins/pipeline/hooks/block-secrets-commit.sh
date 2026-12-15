@@ -32,6 +32,10 @@ if [ ! -t 0 ]; then
   else
     # jq がない環境向けの簡易フォールバック（他フックと同じく値だけを抽出する）
     COMMAND=$(printf '%s' "$INPUT" | grep -o '"command"[[:space:]]*:[[:space:]]*"[^"]*"' | head -n1 | sed 's/.*:[[:space:]]*"\(.*\)"/\1/')
+    # 値の中に \" があると上の抽出はそこで切れ、後ろの git commit を見落とす。入力全体に
+    # git … commit が見つかれば、それをコマンドとして扱い検査する側に倒す（誤検知でも検査が走るだけ）
+    COMMIT_HIT=$(printf '%s' "$INPUT" | grep -Eo 'git[[:space:]]+([^&|;]*[[:space:]])?commit' | head -n1)
+    [ -n "$COMMIT_HIT" ] && COMMAND="$COMMIT_HIT"
   fi
 fi
 

@@ -80,7 +80,8 @@ else
   else
     TOTAL=$(printf '%s\n' "$ROWS" | wc -l | tr -d ' ')
     # 行数とバイト数の両方で頭打ちにする。落とすのは常に行単位（文字は割らない）
-    LIST=$(printf '%s\n' "$ROWS" | awk -v mr="$MAX_ROWS" -v mb="$MAX_BYTES" '
+    # LC_ALL=C: gawk や UTF-8 ロケールの awk は length() で文字数を返すため、バイト数で数えさせる
+    LIST=$(printf '%s\n' "$ROWS" | LC_ALL=C awk -v mr="$MAX_ROWS" -v mb="$MAX_BYTES" '
       { if (NR > mr) exit; acc += length($0) + 1; if (acc > mb) exit; print }')
     SHOWN=$(printf '%s\n' "$LIST" | grep -c '' || echo 0)
     if [ "$TOTAL" -gt "$SHOWN" ]; then

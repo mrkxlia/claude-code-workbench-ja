@@ -31,12 +31,31 @@ try { $obj = $raw | ConvertFrom-Json } catch { exit 0 }
 $fp = $obj.tool_input.file_path
 if ([string]::IsNullOrWhiteSpace($fp)) { exit 0 }
 
+# `.` と `..` を字句的に畳む（`deliverables/../src/x` のような迂回を、許可判定の前に潰す）。
+# GetFullPath は使わない（相対パスがカレントディレクトリ基準で絶対パスに化けるため）。先頭の / は保つ。
+function Normalize-Path([string]$p) {
+  $lead = if ($p.StartsWith('/')) { '/' } else { '' }
+  $out = New-Object System.Collections.Generic.List[string]
+  foreach ($seg in $p.Split('/')) {
+    if ($seg -eq '' -or $seg -eq '.') { continue }
+    if ($seg -eq '..') {
+      if ($out.Count -gt 0 -and $out[$out.Count - 1] -ne '..') { $out.RemoveAt($out.Count - 1) }
+      else { $out.Add('..') }
+      continue
+    }
+    $out.Add($seg)
+  }
+  return $lead + ($out -join '/')
+}
+
 # Windows のバックスラッシュ区切りパスをスラッシュ区切りに正規化して判定を揃える
 $fp = $fp -replace '\\', '/'
 
 $root = $env:CLAUDE_PROJECT_DIR
 if ([string]::IsNullOrWhiteSpace($root)) { $root = (Get-Location).Path }
 $root = $root -replace '\\', '/'
+$fp = Normalize-Path $fp
+$root = Normalize-Path $root
 
 $rel = $fp
 if ($fp.StartsWith($root + '/')) { $rel = $fp.Substring($root.Length + 1) }
