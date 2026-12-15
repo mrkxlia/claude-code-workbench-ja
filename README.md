@@ -39,10 +39,7 @@ Claude Code をより快適に使うためのプラグイン・テンプレー�
 | [feedback-rules](plugins/feedback-rules/) | 指摘を1指摘1ファイルで残し、指摘回数で warn → ask → deny と強制力を上げる | `/feedback-rule`・`/feedback-audit`・`/feedback-setup` | あり（ルールが無い間は素通り） |
 | [learning-coach](plugins/learning-coach/) | Claude を教師役にして、変更や設計判断を人間が説明できるまで教える | `/deep-understand` | なし |
 | [task-band](plugins/task-band/) | プロンプトの上に、タスクの進捗と task-pipeline のフェーズ・承認待ちを1行で出す mod（トークン0） | `/task-band` | あり |
-| [agent-flow](plugins/agent-flow/) | サブエージェントの木をペインに出す mod（上流を無改変で同梱） | `/flow` | あり（観測のみ） |
-| [unstuck](plugins/unstuck/) | 堂々巡りを検知して知らせ、1キーで抜け出す mod（上流を無改変で同梱） | `/unstuck` | あり |
 | [usage-review](plugins/usage-review/) | Claude Code・Codex のログからトークン消費とセッション傾向を集計し、出典つきの改善策を出す。目的と制約に合う既存ツール（本体 `/usage`・ccusage・codeburn・prism 等）も選ぶ | `/usage-review` | なし |
-| [watch-kit](plugins/watch-kit/) | task-band・agent-flow・unstuck を1回で入れるバンドル | — | — |
 
 ## このリポジトリが持たないもの
 
@@ -58,6 +55,8 @@ Claude Code をより快適に使うためのプラグイン・テンプレー�
 | 作る→検査→直すの反復 | [sdsrss/loop_eng](https://github.com/sdsrss/loop_eng)・本体の `/goal` |
 | PR の作成から CI の修正まで | 公式 `commit-commands`・本体の `/autofix-pr` |
 | 古くなった指示の整理 | 本体の `/doctor`・`/doctor prompt-audit` |
+| サブエージェントの木をペインで見る | [Charlie0113-T/claude-agent-flow](https://github.com/Charlie0113-T/claude-agent-flow) |
+| 堂々巡りの検知と抜け出し | [sniperunder123/unstuck](https://github.com/sniperunder123/unstuck) |
 | トークンの金額集計・上限のペース表示 | 本体の `/usage`・[ccusage](https://github.com/ccusage/ccusage)（選び方は usage-review） |
 
 ## その他のディレクトリ
@@ -78,5 +77,3 @@ Claude Code のテーマから外れるものは別リポジトリに分けて�
 | [cli-bridge](plugins/cli-bridge/) | [eddiearc/codex-delegator](https://github.com/eddiearc/codex-delegator)・[hamelsmu/claude-review-loop](https://github.com/hamelsmu/claude-review-loop)・[OpenAI Codex CLI ドキュメント](https://developers.openai.com/codex/) | コンセプトを参考にした独自実装 |
 | [agent-review-panel](plugins/agent-review-panel/) | [wan-huiyan/agent-review-panel](https://github.com/wan-huiyan/agent-review-panel)・[makinux/adversarial-panel](https://github.com/makinux/adversarial-panel) | コンセプトを参考にした独自実装 |
 | [learning-coach](plugins/learning-coach/) | 2026-08-11 に共有された Anthropic メンバーの「仕事の学習用プロンプト」 | 規範をスキル規約に載せ替えた独自実装 |
-| [agent-flow](plugins/agent-flow/) | [Charlie0113-T/claude-agent-flow](https://github.com/Charlie0113-T/claude-agent-flow) | 無改変で同梱（Apache-2.0） |
-| [unstuck](plugins/unstuck/) | [sniperunder123/unstuck](https://github.com/sniperunder123/unstuck) | 無改変で同梱（MIT） |

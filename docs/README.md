@@ -41,3 +41,4 @@
 | [2026-10-10-grilling-unanswerable-and-understanding-debt](decisions/2026-10-10-grilling-unanswerable-and-understanding-debt.md) | grilling の未回答の扱い |
 | [2026-10-11-yagni-docs](decisions/2026-10-11-yagni-docs.md) | 文書の重複を削り「1つの事実は1か所」にする |
 | [2026-12-10-usage-review](decisions/2026-12-10-usage-review.md) | usage-review の設計と既存ツールの比較 |
+| [2026-12-15-plan1-cleanup](decisions/2026-12-15-plan1-cleanup.md) | 方向（AI-DLC を土台・自作は隙間だけ）と最初の整理 |

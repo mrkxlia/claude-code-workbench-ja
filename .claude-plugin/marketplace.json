@@ -46,23 +46,8 @@
       "category": "productivity"
     },
     {
-      "name": "agent-flow",
-      "source": "./plugins/agent-flow",
-      "category": "productivity"
-    },
-    {
-      "name": "unstuck",
-      "source": "./plugins/unstuck",
-      "category": "productivity"
-    },
-    {
       "name": "usage-review",
       "source": "./plugins/usage-review",
-      "category": "productivity"
-    },
-    {
-      "name": "watch-kit",
-      "source": "./plugins/watch-kit",
       "category": "productivity"
     }
   ],
@@ -71,6 +56,9 @@
     "kiro-bridge": "cli-bridge",
     "codex-bridge": null,
     "codebase-setup": null,
-    "self-correct": null
+    "self-correct": null,
+    "agent-flow": null,
+    "unstuck": null,
+    "watch-kit": null
   }
 }

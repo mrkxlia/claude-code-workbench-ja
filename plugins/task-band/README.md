@@ -25,8 +25,7 @@ Claude Code の **function hooks（mod）** で書いたプラグインです。
 
 - **作業を止めない・判断待ちを勝手に進めない。** 見せる・知らせるだけ。フックが壊れても素通りする（fail-open）
 - **モデルを呼ばない・何も保存しない・どこにも送らない。** 状態はセッションの間だけ本体が持つ（`$.state`）
-- **エージェントの地図や詰まりの詳しい検知は作らない。** それぞれ [agent-flow](../agent-flow/)・[unstuck](../unstuck/) に任せる。
-  3つまとめて入れるなら [watch-kit](../watch-kit/)
+- **エージェントの地図や詰まりの詳しい検知は作らない。** それぞれ [claude-agent-flow](https://github.com/Charlie0113-T/claude-agent-flow)・[unstuck](https://github.com/sniperunder123/unstuck) に任せる
 
 ## 導入
 

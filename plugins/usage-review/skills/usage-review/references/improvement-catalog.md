@@ -47,7 +47,7 @@
 | 〃（出力を絞るフック） | **C（反証あり）** | — | PreToolUse フックで出力を切り詰める案は、**前後比較で効果を確かめる条件つきでのみ**勧める。Bash 出力の圧縮フック rtk は対照比較で低 effort のコストを +7.6%（p=0.004）上げた（JetBrains、検索要約経由） | 同左 |
 | `long_session`・`frequent_compaction` | **B** | 1セッションに多数の依頼を積み、圧縮のたびに要約の再生成と情報の欠落が起きる | タスクの区切りで `/clear`（再開用に先に `/rename`）（CC 公式） | `/new` で区切る |
 | `repeated_read` | **A（傾向）／C（対策）** | 同じファイルの読み直し。高コストな実行に共通する（arXiv 2604.22750） | 大きな型付きコードベースならコードインテリジェンス系プラグイン（読み取り出力 −31〜33%、コスト −3〜14%。CircleCI の小規模比較）。**CLAUDE.md への追記は README に無い情報だけ短く**（下の「設定」行を参照） | AGENTS.md も同じ条件で |
-| `repeated_command` | **D** | 同じコマンドの反復（失敗→再実行、ポーリング） | 正しいテスト・ビルドコマンドを CLAUDE.md に1行で。堂々巡りの検知は [unstuck](../../../../unstuck/)、同じ指摘の繰り返しは [feedback-rules](../../../../feedback-rules/) | AGENTS.md に正しいコマンドを1行で |
+| `repeated_command` | **D** | 同じコマンドの反復（失敗→再実行、ポーリング） | 正しいテスト・ビルドコマンドを CLAUDE.md に1行で。堂々巡りの検知は [unstuck](https://github.com/sniperunder123/unstuck)、同じ指摘の繰り返しは [feedback-rules](../../../../feedback-rules/) | AGENTS.md に正しいコマンドを1行で |
 | `tool_errors` | **D** | 失敗率が高い（存在しないパス・壊れた環境・誤ったコマンド）。利用者の拒否（`tool_rejected`）は含めない | `tool_errors_by_tool` の上位ツールを見て、環境（依存の未導入）やコマンドを直す | 承認ポリシー・サンドボックス設定と環境を見直す |
 | `cache_misses`（Claude Code） | **B** | 直前の文脈の大半をキャッシュから読めず、書き直している | `cache_miss_reasons`（本体が記録した原因）があればそれを正とする。`cache_misses_after_idle` が多ければ有効期間（`cache_ttl` の 5m/1h）を超えた再開なので、長く離れるなら `/clear` してから新しく始める。離席と無関係なら、**モデル・effort・fast mode の切替、MCP の着脱、キャッシュ指定を剥がすゲートウェイ**を疑う（CC 公式 prompt caching）。CLAUDE.md の途中編集はキャッシュを壊さない（起動時に一度読むだけ） | —（シグナルを出さない） |
 
@@ -62,7 +62,7 @@
 | `inline_scripts`（`inline_script`・`throwaway_script_files`） | **D**（`repeated_inline_scripts` は **B**） | `python3 - <<EOF`・`python -c`・`node -e` やプロジェクト外に書いたスクリプトをその場で実行している。本文は毎回**出力トークン**として生成され、その後の文脈にも残る | 同じハッシュが複数回・複数セッションに出るなら、リポジトリのスクリプトかスキル同梱のスクリプトにする。スキルの同梱スクリプトは実行しても本文が文脈に読み込まれない（B: [Agent Skills の公式説明](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview)）。JSON の抜き出しだけなら `jq`、件数なら `wc` 等の既存コマンドで足りないかを先に見る |
 | `shell_for_builtin`（Claude Code。`shell_read`・`shell_search`・`shell_find`） | **D** | `cat`・`sed -n`・`grep`・`find` を Bash で実行している（パイプの後ろのしぼり込みは数えない）。専用ツールに比べ、出力の上限・許可の粒度・編集前の読み取りの記録が効かない | `large_tool_output` も出ているときだけ提案する（`Read` の範囲指定・`Grep` の件数上限で出力を絞れる）。実行環境のシステムプロンプトが Bash での読み取りを認めている場合や、パイプで加工している場合は提案しない。Codex はシェルが正規の手段なので数えない |
 | `serial_calls`（Claude Code。`serial_read_calls`） | **B（仕組み）／D（大きさ）** | 読み取り専用ツール1つだけの応答が3回以上続いた。応答1回ごとに文脈全体をキャッシュから読み直すので、往復の数だけ入力側のコストがかかる（[CC 公式 prompt caching](https://code.claude.com/docs/en/prompt-caching)） | 互いに依存しない読み取りは1回の応答で同時に呼べる（[並列ツール呼び出し](https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools)）。依存する読み取りが混ざるので、上位セッションで実際に独立だったかを確かめてから CLAUDE.md への1行を提案する |
-| `retry_after_error` | **D** | 失敗した呼び出しを、入力を変えずに直後にもう一度呼んでいる | 原因（環境・権限・パス）を CLAUDE.md・AGENTS.md の1行で先に伝える。堂々巡りが続くなら [unstuck](../../../../unstuck/README.md) |
+| `retry_after_error` | **D** | 失敗した呼び出しを、入力を変えずに直後にもう一度呼んでいる | 原因（環境・権限・パス）を CLAUDE.md・AGENTS.md の1行で先に伝える。堂々巡りが続くなら [unstuck](https://github.com/sniperunder123/unstuck) |
 | `full_rewrite`（Claude Code） | **B（仕組み）** | 既に読んだ・書いたファイルを `Write` で丸ごと書き直している。ファイル全体が**出力トークン**になり、出力の単価は入力の数倍（各社の価格表） | 部分の変更なら `Edit` を使うよう促す。生成し直すのが自然なファイル（生成物・小さな設定）は除く |
 | `recurring_setup`（`summary`） | **D** | 同じ準備コマンド（`pip install`・`npm ci` 等）が3セッション以上に出る | クラウド環境ならセットアップスクリプト、ローカルなら SessionStart フック・Makefile の1ターゲットに寄せる。CLAUDE.md・AGENTS.md に「準備済み」と書くだけで足りることもある |
 

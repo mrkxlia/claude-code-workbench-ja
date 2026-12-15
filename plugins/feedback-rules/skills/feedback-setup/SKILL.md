@@ -30,7 +30,7 @@ disable-model-invocation: true
 両方使えます（同名はプロジェクト側が勝ちます）。ディレクトリを作り、`README.md` を置いて
 「ここは何か」を1行書いておくとチームに説明しやすくなります。
 
-状態ファイル（`.violations.jsonl`・`.candidates.jsonl`・`.stop-attempts.*`）は同じ場所に
+状態ファイル（`.violations.jsonl`・`.candidates.jsonl`・`.stop-attempts.*`・`.baseline.*.json`）は同じ場所に
 できます。プロジェクト側に置く場合は `.gitignore` に次を足すことを提案してください。
 
 ```gitignore
@@ -38,6 +38,7 @@ disable-model-invocation: true
 .claude/feedback/.candidates.jsonl
 .claude/feedback/.stop-attempts.*
 .claude/feedback/changed_files.*.txt
+.claude/feedback/.baseline.*.json
 ```
 
 ## Step 3 — フックを配線する（コピー導入時のみ）
