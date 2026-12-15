@@ -139,5 +139,5 @@ checker の報告を要約せずに提示し（件数・Critical の一覧・構
 |---|---|
 | `manual-write` | マニュアルを新しく書く。原則・形式の供給元。「構成から作り直す」を選んだときはその形式で組み直す |
 | `manual-checker` | 検査役（read-only・別の文脈）。Step 2・Step 5 と改訂の Step 3 で起動する |
-| `grilling` | `【要確認】` が多く残ったとき、作業を知っている人に詰めて回収する |
+| 質問で詰める（[`asking.md`](../task-pipeline/references/asking.md)） | `【要確認】` が多く残ったとき、作業を知っている人に詰めて回収する |
 | `design-docs` / `design-doc-checker` | 設計書の検査。マニュアルと設計書の食い違いを見たいときは、設計書のパスを Step 1 の関連資料に入れる |

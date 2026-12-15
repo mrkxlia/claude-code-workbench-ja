@@ -78,9 +78,9 @@ CLAUDE.md の「成果物の種類と出力先」とビルダーの担当範囲�
 
 ## Step 6: スキル・フックの配置（成果物モード）
 
-### スキル（3つ）
+### スキル（4つ）
 
-`task-pipeline/`・`grilling/`・`notes/`。
+`task-pipeline/`・`gate-summary/`・`past-patterns/`・`notes/`。
 
 ### フック（5本）
 
@@ -115,7 +115,7 @@ CLAUDE.md の「成果物の種類と出力先」・deliverable-builder の「�
 
 ```
 - [ ] .claude/agents/ にエージェント定義6ファイルがある（design-doc-checker を省いた場合は5）
-- [ ] .claude/skills/ に task-pipeline / grilling / notes がある
+- [ ] .claude/skills/ に task-pipeline / gate-summary / past-patterns / notes がある
 - [ ] block-secrets-commit.sh / guard-deliverable-writes.sh / guard-builder-paths.sh / inject-spec-summary.sh / spec-sync-reminder.sh に実行権限がある
 - [ ] settings.json の PreToolUse に Bash（block-secrets）と Edit|Write（guard-deliverable）のエントリがある
 - [ ] settings.json の SessionStart / SubagentStart に inject-spec-summary のエントリがある

@@ -48,6 +48,7 @@ argument-hint: "[フェーズ] [対象]"
    「今回書いた設計書のパス＋前段設計書のパス＋用語集の場所」。
 6. **人に返す。** checker のレポートと `【要確認】` の一覧を添えて提示する。
    Critical があるまま「完成」と言わない。
+7. **Word・Excel で納めるときは最後に変換する。** 後述の「Word・Excel で納める」に従う。
 
 ### B. 連結モード — task-pipeline に乗せる
 
@@ -60,6 +61,19 @@ argument-hint: "[フェーズ] [対象]"
   フェーズが複数あるときは**1フェーズ＝1ファイル**とし、前段ファイルのパスをビルダーへ渡す
 - **Phase 5** — `final-reviewer`（要件・ブリーフとの照合）に加えて
   `design-doc-checker`（フェーズ間整合）を起動する。役割が違うので両方要る
+- **過去の型** — CLAUDE.md に「過去の設計書」節があれば、Phase 3 で `past-patterns` が近い過去の設計書の
+  章立てを出す。テンプレートの章立てを土台に、選ばれた型の見出しや表の癖を寄せる
+
+## Word・Excel で納める
+
+正本は Markdown に置く（テンプレートの章立て・`【要確認】`・`design-doc-checker` の検査はすべて Markdown で回る）。
+納品形式が Word・Excel のときは、検査を通した Markdown から最後に変換する:
+
+- **Word（.docx）** — 要件定義書・基本設計書・詳細設計書。Anthropic の `docx` スキルで、見出し階層と表をそのまま移す
+- **Excel（.xlsx）** — DB設計書のテーブル定義・機能一覧のような表が主の成果物。Anthropic の `xlsx` スキルで、表1つを1シートにする
+- 変換に使うスキルは、導入先 CLAUDE.md の「利用可能なスキル」表に載っているものだけ。無ければ Markdown で納め、変換は提案に留める
+- 変換後に直したくなったら Markdown を直して変換し直す（Word・Excel 側だけを直すと正本とずれる）
+- Word・Excel は出力ディレクトリに置き、Markdown と同じファイル名（拡張子違い）にする
 
 ## 前段の引き継ぎ（フェーズ間矛盾を防ぐ最重要ルール）
 
@@ -105,7 +119,7 @@ argument-hint: "[フェーズ] [対象]"
 | 相手 | 関係 |
 |---|---|
 | `task-pipeline` | 設計書一式を作るときの入れ物。本スキルは章立てを供給する（連結モード） |
-| `grilling` | `【要確認】` が多いときに、writer 起動前にラウンドごとに詰める |
+| 質問で詰める（[`asking.md`](../task-pipeline/references/asking.md)） | `【要確認】` が多いときに、writer 起動前にラウンドごとに詰める |
 | `design-doc-checker` | フェーズ間矛盾・用語ゆれ・コード乖離・テンプレ逸脱の検査（read-only） |
 | `final-reviewer` | 要件・ブリーフとの照合。checker とは検査対象が違うので置き換えない |
 | superpowers（`obra/superpowers`） | 設計書の内容をコードにするとき。本スキルはコードを書かない |

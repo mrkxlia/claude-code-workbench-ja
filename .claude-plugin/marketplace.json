@@ -11,11 +11,6 @@
       "category": "workflow"
     },
     {
-      "name": "model-setup",
-      "source": "./plugins/model-setup",
-      "category": "productivity"
-    },
-    {
       "name": "agent-review-panel",
       "source": "./plugins/agent-review-panel",
       "category": "workflow"
@@ -52,13 +47,14 @@
     }
   ],
   "renames": {
-    "sonnet-setup": "model-setup",
+    "sonnet-setup": null,
     "kiro-bridge": "cli-bridge",
     "codex-bridge": null,
     "codebase-setup": null,
     "self-correct": null,
     "agent-flow": null,
     "unstuck": null,
-    "watch-kit": null
+    "watch-kit": null,
+    "model-setup": null
   }
 }

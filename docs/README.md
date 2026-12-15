@@ -42,3 +42,4 @@
 | [2026-10-11-yagni-docs](decisions/2026-10-11-yagni-docs.md) | 文書の重複を削り「1つの事実は1か所」にする |
 | [2026-12-10-usage-review](decisions/2026-12-10-usage-review.md) | usage-review の設計と既存ツールの比較 |
 | [2026-12-15-plan1-cleanup](decisions/2026-12-15-plan1-cleanup.md) | 方向（AI-DLC を土台・自作は隙間だけ）と最初の整理 |
+| [2026-12-15-plan1-rebuild](decisions/2026-12-15-plan1-rebuild.md) | pipeline の作り直し（質問・承認点の要約・過去の型）と grilling・model-setup の削除 |

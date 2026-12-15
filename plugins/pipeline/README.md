@@ -6,19 +6,23 @@ Claude Code のサブエージェント・スキル・フックを組み合わ�
 ```
 /task-pipeline <依頼の説明>
  → Phase 1: researcher（素材・規約の調査）
- → Phase 2: requirements-writer（成果物要件） → 🛑 チェックポイント1: 要件承認（Plan モードレビュー）
- → Phase 3: brief-writer（作業ブリーフ）      → 🛑 チェックポイント2: ブリーフ承認（Plan モードレビュー）
+ → Phase 2: requirements-writer（成果物要件） → 🛑 チェックポイント1: 要件承認
+ → Phase 3: brief-writer（作業ブリーフ）      → 🛑 チェックポイント2: ブリーフ承認
  → Phase 4: deliverable-builder（作成）
  → Phase 5: final-reviewer（レビュー）        → 🛑 チェックポイント3: 最終レビュー（差し戻し上限3回）
 ```
 
-人間が判断するのは3つの承認チェックポイントだけで、その間は専門エージェントが自走します。途中経過は
+人間が判断するのは3つの承認チェックポイントだけで、その間は専門エージェントが自走します。承認点では全文ではなく
+10行ほどの要約（決めたこと・受け入れ基準の要点・未解決の質問・置いた仮定・次にすること・全文のパス）を見せ、
+`AskUserQuestion` で聞くので、Auto Mode でも人の返事を待ちます。要件・構成の曖昧さは writer を起動する前に
+推奨回答つきの質問でまとめて詰めます。途中経過は
 `docs/task-pipeline/<slug>/`（status.md / research.md / requirements.md / brief.md）にファイルとして残るので、
 セッションが切れても `/task-pipeline 再開 <slug>` で続きから再開できます。いまどのフェーズで、何があなたの承認を待っているかは
 [task-band](../task-band/) を入れるとプロンプトの上に1行で出ます。
 
-> **コードの機能開発は [obra/superpowers](https://github.com/obra/superpowers) を使ってください**（計画・TDD・サブエージェント駆動の
-> 実装・レビュー・worktree 隔離まで保守された形で持っているため）。
+> **コードの機能開発は [AI-DLC](https://github.com/awslabs/aidlc-workflows) か [obra/superpowers](https://github.com/obra/superpowers) を使ってください**
+> （計画・テスト・サブエージェント駆動の実装・レビューまで保守された形で持っているため）。pipeline はそれらが扱わない
+> 設計書・手順書・図に絞り、過去の設計書からの型の提案と Word・Excel での納品で差をつけます。
 
 > 本セクションは @sairahul1 氏の記事
 > [How to Build a Software Factory with Claude Code That Ships Features While You Sleep](https://x.com/sairahul1/status/2058832033628241931)
@@ -44,7 +48,9 @@ Claude Code のサブエージェント・スキル・フックを組み合わ�
 | `/design-docs [フェーズ] [対象]` | 要件定義・基本設計・詳細設計・DB設計・図表を、フェーズごとに固定した章立てで書く |
 | `/manual-write [作りたいマニュアル]` | 業務マニュアル・手順書・runbook・操作マニュアル・チェックリストを、種類と形式を決めて出典つきの原則で書く |
 | `/manual-check [パス] [改訂 内容]` | 既存のマニュアルを manual-checker で検査し、選んだ指摘を直して再検査する／変更を反映する |
-| `/grilling <詰めたい要件>` | 要件・構成を徹底質問で詰める（[mattpocock/skills](https://github.com/mattpocock/skills) の `grilling` を無改変で同梱・MIT。パイプライン内では Phase 2/3 の writer 起動前に自動で回る） |
+| `/gate-summary [成果物のパス]` | 承認点で、全文ではなく10行ほどの要約を見せて `AskUserQuestion` で承認を取る。AI-DLC の各ステージの承認にも使える |
+| `/past-patterns [作りたいもの \| 索引を更新]` | 過去の設計書の索引から、近い型（章立て・書きぶり）を出典つきで最大3つ提案する。索引の作成・更新もする |
+| `/verify-fresh [成果物] [完了条件]` | 作業の経緯を知らない `fresh-verifier` に、完了条件を満たさない理由を探させる。AI-DLC など他のワークフローの成果物にも使える |
 | `/notes` | 作業中の判断・逸脱・ハマりどころを `implementation-notes.md` に記録し続ける |
 | `/pipeline-improve [期間]` | 運用実績（LEARNINGS・実装ノート・差し戻し回数・会話履歴）から失敗シグナルを拾い、エージェント定義・スキルの改善案を出す（明示専用） |
 | `/pipeline-setup` | 一式を対象リポジトリに導入する（明示専用） |
@@ -98,14 +104,16 @@ pipeline/
 ├── README.md
 ├── CLAUDE.task.md                           # コピーして使う CLAUDE.md サンプル（出力先・利用可能なスキル・表記規約）
 ├── .claude-plugin/plugin.json
-├── agents/                                  # 7種（researcher / requirements-writer / brief-writer / deliverable-builder / final-reviewer / design-doc-checker / manual-checker）
+├── agents/                                  # 8種（researcher / requirements-writer / brief-writer / deliverable-builder / final-reviewer / design-doc-checker / manual-checker / fresh-verifier）
 ├── skills/
-│   ├── task-pipeline/SKILL.md               # オーケストレーター（5工程）
+│   ├── task-pipeline/{SKILL.md,references/} # オーケストレーター（5工程）。質問の手順は asking.md
+│   ├── gate-summary/SKILL.md                # 承認点の要約と選択肢
+│   ├── past-patterns/SKILL.md               # 過去の設計書から型を提案・索引の更新
 │   ├── design-docs/{SKILL.md,references/}   # 設計書の章立て（templates.md / consistency.md）
 │   ├── manual-write/{SKILL.md,references/}  # マニュアルを書く（templates.md / structured.md / shell-guard.md）
 │   ├── manual-check/SKILL.md                # マニュアルを検査して直す（検査項目は manual-checker に埋め込み）
-│   ├── grilling/{SKILL.md,LICENSE}          # 徹底質問（mattpocock/skills から無改変で同梱・MIT）
 │   ├── notes/SKILL.md                       # 実装ノート
+│   ├── verify-fresh/SKILL.md                # 経緯を知らない目での完了検証
 │   ├── pipeline-improve/SKILL.md            # 自己改善ループ
 │   └── pipeline-setup/{SKILL.md,references/}# 導入（deliverable-mode.md / spec-summary.md / windows.md）
 ├── hooks/
@@ -152,8 +160,8 @@ mkdir -p ~/.claude/skills && cp -r /tmp/workbench/plugins/pipeline/skills/pipeli
 
 ## 個別スキルを単体で使う（notes など）
 
-`notes` はパイプラインに依存せず単体で使えます。要件を質問で詰めるだけなら、同梱した `grilling` の上流
-[mattpocock/skills](https://github.com/mattpocock/skills)（`/plugin install mattpocock-skills@mattpocock`）を
+`notes`・`verify-fresh` はパイプラインに依存せず単体で使えます。要件を質問で詰めるだけなら
+[mattpocock/skills](https://github.com/mattpocock/skills) の `grilling`（`/plugin install mattpocock-skills@mattpocock`）を
 直接入れてください。
 
 ```bash
@@ -190,8 +198,9 @@ cp -r /tmp/workbench/plugins/pipeline/skills/notes ~/.claude/skills/
 
 ## 制限事項
 
-- **スキルは文字どおりには「一時停止」できません。** チェックポイントは「明示的承認まで次フェーズ進行禁止」という
-  強い指示で実現しています。承認の言葉（「承認」「OK」「進めて」）は明確に伝えてください
+- **スキルは文字どおりには「一時停止」できません。** チェックポイントは `AskUserQuestion` で返事を待つ形と、
+  「明示的承認まで次フェーズ進行禁止」という強い指示で実現しています。`AskUserQuestion` が無い環境では、
+  承認の言葉（「承認」「OK」「進めて」）を明確に伝えてください
 - **サブエージェントはサブエージェントを呼べません。** そのため task-pipeline はメインセッションのスキルとして動き、
   そこから各エージェントを順番に起動します
 - 既存の図・ドキュメントからの仕様逆引き（SPEC.md の作成）は持ちません。[daishir0/cc-rsg](https://github.com/daishir0/cc-rsg)
@@ -220,5 +229,5 @@ GitHub [spec-kit](https://github.com/github/spec-kit)・Kiro・cc-sdd などは 
 
 [@sairahul1 氏の記事](https://x.com/sairahul1/status/2058832033628241931)のコンセプト（専門エージェントの連鎖・
 3チェックポイント・CLAUDE.md の育て方）に基づく独自実装です。リポジトリの [LICENSE](../../LICENSE)（MIT）に従います。
-`skills/grilling/` は [mattpocock/skills](https://github.com/mattpocock/skills)（MIT、上流コミット `49dd158`・2026-10-10 取得）を
-無改変で同梱しており、同ディレクトリの LICENSE に従います。
+Phase 2・3 の質問の手順（[`asking.md`](skills/task-pipeline/references/asking.md)）は
+[mattpocock/skills](https://github.com/mattpocock/skills) の `grilling`（MIT）の考え方を参考にしています。

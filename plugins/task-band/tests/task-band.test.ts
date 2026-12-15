@@ -57,8 +57,8 @@ const status = (done: number, review = '差し戻し 0/3') =>
     '# パイプラインの進行状況',
     '- [ ] Phase 0: 準備',
     '- [ ] Phase 1: Research → research.md 保存',
-    '- [ ] Phase 2: Requirements → grilling で要件を詰める → requirements.md 保存 → 🛑 要件承認（承認: ／方式: ）',
-    '- [ ] Phase 3: Brief → grilling で構成を詰める → brief.md 保存 → 🛑 ブリーフ承認（承認: ／方式: ）',
+    '- [ ] Phase 2: Requirements → 質問で要件を詰める → requirements.md 保存 → 🛑 要件承認（承認: ）',
+    '- [ ] Phase 3: Brief → 過去の型を確かめる → 質問で構成を詰める → brief.md 保存 → 🛑 ブリーフ承認（承認: ）',
     '- [ ] Phase 4: Build',
     `- [ ] Phase 5: Review — ${review} → 🛑 最終レビュー（承認: ）`,
   ]
