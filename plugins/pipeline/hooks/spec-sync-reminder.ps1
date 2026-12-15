@@ -1,7 +1,7 @@
 ﻿# spec-sync-reminder.ps1 — spec-sync-reminder.sh の PowerShell 同等版（SessionStart / Stop）
 #
 # bash が無い純 Windows/PowerShell 環境向け。挙動は .sh と一致させる:
-#   SPEC.md 最終更新コミット以降にソース/成果物が変わっていれば stderr で非ブロッキング通知。
+#   SPEC.md 最終更新コミット以降にソース/成果物が変わっていれば stdout の JSON（systemMessage）で非ブロッキング通知。
 #   git 管理外・SPEC.md 不在なら静かに何もしない。常に exit 0（作業を止めない）。
 # Windows PowerShell 5.1 互換。このファイルは UTF-8 BOM 付きで保存する（BOM を外すと 5.1 で日本語が文字化けする）。
 # .claude/settings.json の hooks.SessionStart / hooks.Stop から次の形で呼ばれる想定:
@@ -10,8 +10,8 @@
 
 $ErrorActionPreference = 'SilentlyContinue'
 $utf8 = New-Object System.Text.UTF8Encoding($false)
-function Write-Err([string]$s) {
-  $stream = [Console]::OpenStandardError()
+function Write-Out([string]$s) {
+  $stream = [Console]::OpenStandardOutput()
   $b = $utf8.GetBytes($s); $stream.Write($b, 0, $b.Length); $stream.Flush()
 }
 
@@ -47,6 +47,9 @@ $head = ($changed | Select-Object -First 3 | ForEach-Object { "     - $_" }) -jo
 $msg = "📝 SPEC.md（$spec）が最後に更新されてから、$($changed.Count) 件のソース/成果物が変更されています。`n" +
        "   既存挙動を変えていれば、該当 F-NN/D-NN だけ SPEC.md を増分更新すると spec of record が陳腐化しません`n" +
        "   （notes スキルの『生きた SPEC.md を同期させておく』を参照。不要なら無視して構いません）。例:`n" +
-       $head + "`n"
-Write-Err $msg
+       $head
+# exit 0 のときの stderr はユーザーにも Claude にも表示されない。stdout に JSON の systemMessage
+# （ユーザーに見える通知）で出す。エスケープは ConvertTo-Json に任せる
+$json = (@{ systemMessage = $msg } | ConvertTo-Json -Compress) + "`n"
+Write-Out $json
 exit 0

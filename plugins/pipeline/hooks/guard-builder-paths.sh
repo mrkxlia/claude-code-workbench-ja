@@ -56,11 +56,38 @@ else
 fi
 [ -z "$FILE_PATH" ] && exit 0
 
+# `.` と `..` を字句的に畳む（`deliverables/../src/x` のような迂回を、許可判定の前に潰す）。
+# bash 3.2（macOS 既定）でも動く書き方にしてある。先頭の / は保つ。
+normalize_path() {
+  local p="$1" lead="" seg out=() parts
+  case "$p" in /*) lead="/" ;; esac
+  IFS='/' read -r -a parts <<< "$p"
+  for seg in "${parts[@]}"; do
+    case "$seg" in
+      ''|.) ;;
+      ..)
+        if [ "${#out[@]}" -gt 0 ] && [ "${out[${#out[@]}-1]}" != ".." ]; then
+          unset "out[$((${#out[@]}-1))]"
+        else
+          out+=("..")
+        fi
+        ;;
+      *) out+=("$seg") ;;
+    esac
+  done
+  # 空配列の "${out[*]}" は bash 4.3 以前の set -u で unbound になるので先に返す
+  if [ "${#out[@]}" -eq 0 ]; then printf '%s' "${lead:-.}"; return; fi
+  local IFS='/'
+  printf '%s%s' "$lead" "${out[*]}"
+}
+
 # Windows のバックスラッシュ区切りパスをスラッシュ区切りに正規化して判定を揃える
 FILE_PATH=$(printf '%s' "$FILE_PATH" | tr '\\' '/')
+FILE_PATH=$(normalize_path "$FILE_PATH")
 
 # 絶対パスはプロジェクトルート相対に正規化する
 ROOT=$(printf '%s' "${CLAUDE_PROJECT_DIR:-$PWD}" | tr '\\' '/')
+ROOT=$(normalize_path "$ROOT")
 case "$FILE_PATH" in
   "$ROOT"/*) REL_PATH="${FILE_PATH#"$ROOT"/}" ;;
   *)         REL_PATH="$FILE_PATH" ;;
