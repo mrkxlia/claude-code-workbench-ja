@@ -27,6 +27,7 @@
 """
 
 import datetime
+import hashlib
 import json
 import os
 import re
@@ -442,6 +443,7 @@ def build_output(rules, limit=DEFAULT_BUDGET):
 
 
 def cmd_inject(payload):
+    record_baseline(payload.get("session_id"))
     captured, pending = capture_candidate(payload)
     rules = [r for r in active_rules() if r["count"] >= 3]
     try:
@@ -591,22 +593,19 @@ def cmd_guard(payload):
             "hookEventName": "PreToolUse", "permissionDecision": "ask",
             "permissionDecisionReason": reason + "\n（正当な理由があるなら人間が承認できます）"}})
     else:
-        # systemMessage はフック出力の最上位のフィールド（hookSpecificOutput の中に入れると無視される）
-        emit({"systemMessage": "フィードバックルールの警告（暫定ルールのため停止はしません）:\n" + reason})
+        # systemMessage は人間にだけ見える（Claude には届かない）。Claude に効かせるには
+        # hookSpecificOutput.additionalContext で文脈に入れる。両方出す
+        # 出典: https://code.claude.com/docs/en/hooks「Add context for Claude」（2026-12-15 取得）
+        warn = "フィードバックルールの警告（暫定ルールのため停止はしません）:\n" + reason
+        emit({"systemMessage": warn,
+              "hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": warn}})
     return 0
 
 
 # --------------------------------------------------------------------------- stop-check
 
-def changed_files(session_id):
-    d = state_dir()
-    if d and session_id:
-        p = os.path.join(d, "changed_files.%s.txt" % session_id)
-        if os.path.isfile(p):
-            try:
-                return [ln.strip() for ln in open(p, encoding="utf-8") if ln.strip()]
-            except OSError:
-                pass
+def _git_changed():
+    """git が「変更あり」とみなすファイル（追跡中の差分＋未追跡）をプロジェクト相対で返す。"""
     files = []
     # --relative: プロジェクトが git リポジトリのサブディレクトリでも、ls-files と同じく
     # プロジェクトからの相対パスで返させる（無いとリポジトリ基準のパスになり isfile で落ちる）
@@ -625,6 +624,65 @@ def changed_files(session_id):
             seen.add(f)
             out.append(f)
     return out
+
+
+def _file_digest(rel):
+    try:
+        with open(os.path.join(project_root(), rel), "rb") as f:
+            return hashlib.sha1(f.read()).hexdigest()
+    except OSError:
+        return None      # 削除済み・読めない
+
+
+def _baseline_path(session_id):
+    d = state_dir()
+    return os.path.join(d, ".baseline.%s.json" % session_id) if d and session_id else None
+
+
+def record_baseline(session_id):
+    """セッションの最初のプロンプトで、その時点で既に変更済みのファイルとその中身を記録する。
+
+    Stop の検査がセッション前からあった変更（別作業の書きかけ・前のセッションの残り）を
+    このセッションの違反として数えないための基準。記録済みなら何もしない。
+    """
+    path = _baseline_path(session_id)
+    if not path or os.path.isfile(path):
+        return
+    snap = {f: _file_digest(f) for f in _git_changed()}
+    try:
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(snap, f, ensure_ascii=False)
+    except OSError:
+        pass
+
+
+def _load_baseline(session_id):
+    path = _baseline_path(session_id)
+    if not path:
+        return None
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else None
+    except (OSError, ValueError):
+        return None
+
+
+def changed_files(session_id):
+    d = state_dir()
+    if d and session_id:
+        p = os.path.join(d, "changed_files.%s.txt" % session_id)
+        if os.path.isfile(p):
+            try:
+                return [ln.strip() for ln in open(p, encoding="utf-8") if ln.strip()]
+            except OSError:
+                pass
+    files = _git_changed()
+    base = _load_baseline(session_id)
+    if base is None:
+        return files
+    # セッション開始時点で既に変更済みで、そのあと中身が変わっていないファイルは除く
+    return [f for f in files if f not in base or base[f] != _file_digest(f)]
 
 
 def _attempts_path(session_id):
@@ -735,7 +793,8 @@ def cmd_stop_check(payload):
         }, ensure_ascii=False) + "\n")
         return 0
 
-    # Stop には hookSpecificOutput が無い。警告は最上位の systemMessage で出す
+    # 警告は人間に見せるだけにする（systemMessage）。Stop の additionalContext はターンを続けさせるので、
+    # warn（止めない段階）に使うと block と同じ効き方になってしまう
     emit({"systemMessage": "フィードバックルールの警告（暫定ルールのため停止はしません）:\n" + reason})
     return 0
 

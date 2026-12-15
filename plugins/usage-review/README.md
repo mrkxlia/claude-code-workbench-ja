@@ -85,7 +85,7 @@ cp -r plugins/usage-review/skills/usage-review ~/.claude/skills/
 | 使い方の摩擦（何に詰まったか）と CLAUDE.md の提案 | 本体の `/insights`（プロンプトの中身まで読む） |
 | 金額の集計（日次・月次・両エージェント） | [ccusage](https://github.com/ccusage/ccusage) |
 | **両エージェントの無駄を同じ物差しで見て、出典つきの改善策にする**・道具選び | **本プラグイン** |
-| 堂々巡りをその場で止める | [unstuck](../unstuck/) |
+| 堂々巡りをその場で止める | [unstuck](https://github.com/sniperunder123/unstuck) |
 | 候補の道具を1つ深く評価する | [adoption-review](../adoption-review/) |
 
 道具ごとの比較（対象・無駄の検出・導入・送信の有無）は [`skills/usage-review/references/tool-selection.md`](skills/usage-review/references/tool-selection.md) が正本です。
