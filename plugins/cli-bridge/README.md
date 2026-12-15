@@ -31,8 +31,7 @@ Claude Code プラグインとして配布されており、レビューと実�
 
 **このプラグインが担当するのは、公式に無い2つと Kiro 側です。**
 
-- `/codex-ask` — read-only の**相談の入口**。実行は公式の `codex:codex-rescue` に任せる（2.1.0 で独自の
-  `codex-advisor` を廃止）。公式の rescue は相談と明示しないと書き込みモードで起動するのが既定なので、
+- `/codex-ask` — read-only の**相談の入口**。実行は公式の `codex:codex-rescue` に任せる。公式の rescue は相談と明示しないと書き込みモードで起動するのが既定なので、
   毎回「`--write` なし・`--fresh`・編集禁止の相談」として渡すことだけをこのスキルが受け持つ。
   「codex-ask を使って」と名指しすれば動く
 - **プラン提示前の Codex レビュー**（`plan-review-codex.sh`）— 公式のゲートは Stop 時のレビューだけ
@@ -50,7 +49,7 @@ Claude Code プラグインとして配布されており、レビューと実�
 - **スキル（入口）／エージェント（実行）の分業**: スキルは発動条件・入力整理・結果提示を担い、
   実際の CLI 実行はサブエージェントに委譲します。外部 CLI の冗長な出力（進捗・JSONL・全文）を
   メインの文脈から隔離し、要約だけを返すためです。
-- **安全側を既定に**: Codex は `--sandbox read-only`、Kiro は `--trust-tools=read` に固定。
+- **安全側を既定に**: Codex には `--write` を付けない相談として渡し、Kiro は `--trust-tools=read` に固定。
   `--yolo` / `--dangerously-bypass-approvals-and-sandbox` / `danger-full-access` /
   `--trust-all-tools` と、非推奨の `--full-auto` は**テンプレートでは使いません**。
   より緩い権限が必要な場合に選ぶのは利用者の責任です。
@@ -84,7 +83,7 @@ Claude Code プラグインとして配布されており、レビューと実�
    [CLI commands](https://kiro.dev/docs/reference/cli-commands/) と
    [Headless mode](https://kiro.dev/docs/cli/headless/) にあります。
 
-> 未導入・未認証のまま起動した場合、サブエージェントが `command -v` と認証エラー文言を検知し、
+> Kiro が未導入・未認証のまま起動した場合、サブエージェントが `command -v` と認証エラー文言を検知し、
 > raw なエラーを出さずに日本語で案内して終了します。
 
 ## ファイル構成
@@ -147,8 +146,7 @@ cp plugins/cli-bridge/hooks/plan-review-codex.sh  .claude/hooks/
 スキルは、タスク/差分から**明らかに必要なファイルを特定し、その内容ごと**渡します
 （パスを名指しして開かせるのではなく、渡し切る）。
 
-- **Codex は stdin / heredoc が正準**（`codex exec [flags] - <<'EOF' … EOF`）。`/tmp` のファイルは
-  サンドボックス下で codex が読めないことがあるため既定にしません。
+- **Codex は `codex:codex-rescue` へのプロンプトに内容ごと入れる**（`codex` CLI はスキルから直接叩きません）。
 - **Kiro はプロンプト引数に短い指示、詳細は stdin**（`kiro-cli chat --no-interactive [flags]
   "<短い指示>" <<'EOF' … EOF`）。プロンプト引数が必須のためです。
 - 大きすぎる場合は「全文 → 関連抜粋 → `git diff` → パス名指し」の順に降格します。
@@ -216,7 +214,7 @@ Claude は「先に `/codex-ask` でプランをレビューさせ、致命的�
 
 ## 安全方針
 
-- 既定は全スキル read-only（Codex は `--sandbox read-only`、Kiro は `--trust-tools=read`）。
+- 既定は全スキル read-only（Codex は `--write` なしの相談、Kiro は `--trust-tools=read`）。
   **このプラグインは書き込みを伴う委譲スキルを持ちません**（実装委譲は公式プラグインの
   `/codex:rescue` へ）。
 - 危険フラグ（`--yolo` / `--dangerously-bypass-approvals-and-sandbox` / `danger-full-access` /

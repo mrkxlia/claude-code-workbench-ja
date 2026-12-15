@@ -1,9 +1,6 @@
 # PROMPTS — 都度貼りプロンプト集
 
-> 2026-10-06 に、公式プロンプトガイドのスニペットの翻訳（旧 #1〜#10：多段推論の促し・網羅レビュー・
-> テスト合わせ込み禁止・推測回答の禁止・早期切り上げ禁止・複数方向の提案・フロントエンド美学・
-> 冗長性の制御・行動既定の切り替え・コンパクション保持指示）と API の注意を削除した。
-> 翻訳は原文の更新に追随できないため、**原文を直接貼る**:
+> 公式プロンプトガイドのスニペットは翻訳を置かない。翻訳は原文の更新に追随できないため、**原文を直接貼る**:
 > [Opus 5](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5)・
 > [Sonnet 5.5](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-sonnet-5-5)・
 > [Fable 5.1](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-fable-5-1)・
