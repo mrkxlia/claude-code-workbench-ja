@@ -8,11 +8,11 @@
 - **依頼**: ユーザーが実際に言いそうな言い換えにする（description の発火句をそのまま使わない）
 
 測れるのは**同じプラグインの中の衝突だけ**。`claude plugin eval` は1回に1プラグインしか載せないので、
-プラグインをまたぐ組（pipeline の grilling と mattpocock-skills の grilling など）はここでは測れない。
+プラグインをまたぐ組（pipeline の task-pipeline と AI-DLC など）はここでは測れない。
 
 走らせ方と結果は [`../decisions/2026-10-03-skill-description-budget.md`](../decisions/2026-10-03-skill-description-budget.md) を参照。
 
-## model-setup
+## pipeline
 
 | スキル | 期待 | 依頼 |
 |---|---|---|
@@ -20,15 +20,13 @@
 | verify-fresh | should | この成果物、新鮮な目でもう一度検証して |
 | verify-fresh | not | この関数のユニットテストを書いて |
 | verify-fresh | not | 独立した3つの調査を並列で進めて |
-
-## pipeline
-
-| スキル | 期待 | 依頼 |
-|---|---|---|
-| grilling | should | 通知機能の要件、穴がないように grill して詰めて |
-| grilling | should | この設計案、あいまいなところを徹底的に突っ込んで質問して |
-| grilling | not | ユーザー招待機能を要件から実装・テスト・レビューまで end-to-end で作って |
-| grilling | not | 日付フォーマット関数を追加して、テストも一緒に書いて |
+| gate-summary | should | この基本設計書、全部は読めないので要点だけ見せて承認を取って |
+| gate-summary | should | AI-DLC の要件のステージが終わったので、要約して承認をもらう形にして |
+| gate-summary | not | この基本設計書の誤字と表記ゆれを直して |
+| past-patterns | should | 前に作った通知基盤の基本設計書に書き方を寄せたいので、似たものを探して |
+| past-patterns | should | 過去の設計書フォルダの索引を最新にして |
+| past-patterns | not | 通知バッチの詳細設計書を書いて |
+| past-patterns | not | 新サービスの運用手順書を、調査から最終レビューまで工程を踏んで作って |
 | task-pipeline | should | 認証フローのシステム構成図を drawio で、要件承認を挟みながら作って |
 | task-pipeline | should | 新サービスの運用手順書を、調査から最終レビューまで工程を踏んで作って |
 | task-pipeline | not | README の誤字を1つ直して |

@@ -250,7 +250,7 @@ Step 3 で該当した観点を、根拠と出典つきで。
 - **`/code-review`・`/kiro-review`（cli-bridge）・公式 Codex プラグイン** … コードレビュー。本スキルはコードの
   行レベルの正しさを見るものではない
 - **`/codex-ask`・`/kiro-ask`** … 別 AI への相談。意見が欲しいだけならそちらが軽い
-- **`/verify-fresh`（model-setup）** … 完了条件に対する合否判定。採用可否の判断ではない
+- **`/verify-fresh`（pipeline）** … 完了条件に対する合否判定。採用可否の判断ではない
 
 ## トークン規律
 

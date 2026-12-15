@@ -22,7 +22,7 @@
 リポジトリのプラグインに `evals/` を置かないため、一時ディレクトリへコピーして実行する:
 
 ```bash
-P=model-setup                       # 対象プラグイン
+P=pipeline                          # 対象プラグイン
 T=$(mktemp -d); cp -r plugins/$P "$T/"
 python3 docs/evals/gen-eval-cases.py $P "$T/$P/evals"
 claude plugin eval "$T/$P" --trust-plugin --no-publish --max-cost-usd 5 \
@@ -61,11 +61,9 @@ claude plugin eval "$T/$P" --trust-plugin --no-publish --max-cost-usd 5 \
 |---|---|---|---|---|---|
 | | | | | | |
 
-## 追補ルール6 との関係
+## モデル別の分岐
 
-`CLAUDE.private.md` の追補ルール6 は「Opus 計画・Sonnet 実行」を既定にし、`MODEL-GUIDE.md` §2 は
-**Opus 5 では検証指示を足さない**（自己検証が既定動作なので過剰検証になる）と定めている。
+`verify-fresh` の「使いどころ」は、**Opus 5 では反射的に呼ばない**（自己検証が既定動作なので過剰検証になる）、
+Sonnet・Haiku では区切りごとに使ってよい、と分けている。
 この分岐が実際に効いているかを測るのが [`verify-fresh.md`](verify-fresh.md) の S-3 / S-4。
 ここが両モデルで同じ挙動になるなら、分岐は文面上のもので実効が無いということになる。
-ただし追補は CLAUDE.md 側の資材でプラグインに含まれないので、`--model` を変えて走らせる前に、
-`prompt.md` の `append_system_prompt` に追補の本文を入れるか、手元の CLAUDE.md に追記しておく。
