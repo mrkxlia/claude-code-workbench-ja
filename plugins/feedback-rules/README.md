@@ -101,7 +101,7 @@ python3 "$E" sync-rules          # count 3 以上かつ paths つきのルール
 
 ## 依存と環境
 
-- **python3**（標準ライブラリのみ）。PyYAML があれば使い、無ければ `yq`、それも無ければ
+- **python3**（標準ライブラリのみ）。PyYAML があれば使い、無ければ
   自前の mini パーサにフォールバックします（frontmatter の値は1行で書いてください）。
 - **python3 が無い環境では、フックは黙って素通りします**（exit 0）。
 - 環境変数 `CLAUDE_FEEDBACK_DIR`（ルール置き場の差し替え・テスト用）、
