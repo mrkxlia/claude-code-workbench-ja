@@ -31,7 +31,7 @@ Claude Code をより快適に使うためのプラグイン・テンプレー�
 
 | プラグイン | 何をするか | 主な入口 | 自動 |
 |---|---|---|---|
-| [pipeline](plugins/pipeline/) | コード以外の成果物を、調査→要件→ブリーフ→作成→レビューのエージェント連鎖と3つの承認点で作る。承認点の要約、過去の設計書からの型の提案、設計書・マニュアル用のスキル、経緯を知らない目での完了検証も同梱 | `/pipeline-setup`・`/task-pipeline`・`/gate-summary`・`/past-patterns`・`/design-docs`・`/manual-write`・`/manual-check`・`/verify-fresh` | 導入先へコピー（機密コミット防止・書き込みガード・SPEC 注入・更新漏れ通知） |
+| [pipeline](plugins/pipeline/) | コード以外の成果物を、調査→要件→ブリーフ→作成→レビューのエージェント連鎖と3つの承認点で作る。承認点の要約、過去の設計書からの型の提案、設計書・マニュアル用のスキル、経緯を知らない目での完了検証も同梱 | `/pipeline-setup`・`/task-pipeline`・`/gate-summary`・`/past-patterns`・`/design-docs`・`/manual-write`・`/manual-check`・`/verify-fresh` | あり（AI-DLC の成果物が書かれたら承認点の要約を促す）。ほかは導入先へコピー（機密コミット防止・書き込みガード・SPEC 注入・更新漏れ通知） |
 | [cli-bridge](plugins/cli-bridge/) | 外部の AI コーディング CLI（Codex・Kiro）に read-only で相談・レビューを任せる | `/codex-ask`・`/kiro-ask`・`/kiro-review` | なし（プラン前レビューは手動配線の opt-in） |
 | [agent-review-panel](plugins/agent-review-panel/) | 複数ペルソナの敵対的パネルレビュー（ブラインド並列→相互批判→統合）。`deep`・`codex`・`kiro` で拡張 | `/review-panel` | なし |
 | [adoption-review](plugins/adoption-review/) | 外部の技術・OSS・論文・ポストを Web の一次情報から敵対的に評価し、採用可否を判定する | `/adoption-review` | なし |
