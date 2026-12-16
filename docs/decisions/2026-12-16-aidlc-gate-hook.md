@@ -18,7 +18,7 @@
    差し戻し後の作り直しでは返事を挟むので、また伝わる
 5. **置き場は pipeline の `hooks/hooks.json`** — gate-summary が pipeline にあり、別プラグインに分けると片方だけ入れた状態で動かない。
    pipeline の他のフックは導入先へコピーする資材のまま（`hooks.json` に載せない）
-6. **command フック＋標準ライブラリの Python**（pickup と同じ）。PowerShell 版は持たない。Windows は Git Bash で動き、Python が無ければ黙って何もしない
+6. **command フック＋標準ライブラリの Python**（pickup と同じ）。PowerShell 版は持たない。Windows は Git Bash で動き、Python が無い・動かなければ黙って何もしない。bash が無い環境では起動に失敗する（README に明記）
 
 ## やらなかったこと
 

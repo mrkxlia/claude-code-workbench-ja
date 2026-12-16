@@ -93,14 +93,18 @@ def state_path(session_id: str) -> Path:
 
 def load_state(p: Path) -> dict:
     try:
-        return json.loads(p.read_text(encoding="utf-8"))
+        st = json.loads(p.read_text(encoding="utf-8"))
     except Exception:
-        return {"nudged": []}
+        st = None
+    nudged = st.get("nudged") if isinstance(st, dict) else None
+    if not isinstance(nudged, list):
+        nudged = []
+    return {"nudged": [k for k in nudged if isinstance(k, str)]}
 
 
 def save_state(p: Path, st: dict) -> None:
     p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_suffix(".tmp")
+    tmp = p.with_name(f"{p.stem}.{os.getpid()}.tmp")  # 同時に走るフック同士で一時ファイルを取り合わない
     tmp.write_text(json.dumps(st, ensure_ascii=False), encoding="utf-8")
     os.replace(tmp, p)
 
@@ -110,7 +114,7 @@ def prune() -> None:
     if not d.is_dir():
         return
     now = time.time()
-    for p in d.glob("*.json"):
+    for p in list(d.glob("*.json")) + list(d.glob("*.tmp")):
         try:
             if now - p.stat().st_mtime > STATE_TTL_SECONDS:
                 p.unlink()
@@ -138,7 +142,7 @@ def on_event(payload: dict) -> None:
     sp = state_path(payload.get("session_id", ""))
 
     if event == "UserPromptSubmit" or (event == "PostToolUse" and tool in REPLY_TOOLS):
-        if sp.exists():
+        if sp.exists() and load_state(sp).get("nudged"):
             save_state(sp, {"nudged": []})
         return
 
@@ -149,8 +153,7 @@ def on_event(payload: dict) -> None:
     if key is None:
         return
 
-    st = load_state(sp)
-    nudged = st.get("nudged", [])
+    nudged = load_state(sp)["nudged"]
     if key in nudged:
         return
     nudged.append(key)

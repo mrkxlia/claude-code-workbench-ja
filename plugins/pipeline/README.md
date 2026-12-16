@@ -114,7 +114,10 @@ AI-DLC で進めるとき、毎回 `/gate-summary` を打たなくても承認�
 | AI-DLC v2 | `aidlc/spaces/<space>/intents/<記録>/<フェーズ>/<ステージ>/*.md`・`aidlc/spaces/<space>/codekb/<repo>/*.md` | `aidlc-state.md`・`audit/`・`verification/`・`initialization/`・`archive/`・`.aidlc-engine/`・`memory.md`・`*-questions.md` |
 | AI-DLC v1 | `aidlc-docs/<フェーズ>/**/*.md` | `aidlc-docs/` 直下（`aidlc-state.md`・`audit.md`）・`*-questions.md` |
 
-- 依存は Python 3（標準ライブラリのみ）と bash。どちらも無ければ黙って何もしない。Windows は Git Bash で動く（PowerShell 版は持たない）
+- 依存は bash と Python 3（標準ライブラリのみ）。Windows は Git Bash で動く。Python が無い・動かないときは黙って何もしない。
+  **bash が無い環境（純 PowerShell）ではこのフックの起動が失敗する**ので、その環境ではプラグインのフックを止めるか、bash を入れる（PowerShell 版は持たない）
+- 伝えるのはステージで最初に書いた時点なので、長いステージでは承認を聞くころに文脈の奥へ下がっていることがある。
+  また成果物をサブエージェントが書いた場合は、伝わる先がそのサブエージェントになる
 - 「もう伝えた」の記録はセッションごとの小さな JSON（`CLAUDE_PLUGIN_DATA` の下、無ければ `~/.claude/pipeline/aidlc-gate/`）。7日で消す
 - 承認ゲートを聞かない編集（頼まれた単発の修正など）では、Claude は伝えられた手順を使わない。フックは承認そのものには関わらず、
   Auto Mode でも AI-DLC のゲートは `AskUserQuestion` で返事を待つ

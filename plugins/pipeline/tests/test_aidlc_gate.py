@@ -145,6 +145,41 @@ class AidlcGateTest(unittest.TestCase):
                             cmd=["bash", SHIM])
         self.context(out)
 
+    def test_malformed_state_still_nudges(self):
+        os.makedirs(self.data + "/aidlc-gate", exist_ok=True)
+        for bad in ["[]", '{"nudged": "x"}', "not json"]:
+            with self.subTest(bad=bad):
+                with open(os.path.join(self.data, "aidlc-gate", "s1.json"), "w", encoding="utf-8") as f:
+                    f.write(bad)
+                self.context(self.write(f"{V2}/inception/requirements-analysis/requirements.md"))
+
+    def test_parallel_writes_all_recorded(self):
+        env = dict(os.environ, CLAUDE_PLUGIN_DATA=self.data, CLAUDE_PROJECT_DIR=self.proj)
+        procs = []
+        for n in range(12):
+            payload = {"session_id": "p", "hook_event_name": "PostToolUse", "tool_name": "Write",
+                       "tool_input": {"file_path": f"{self.proj}/{V2}/construction/u{n}/code-generation/summary.md"}}
+            pr = subprocess.Popen([sys.executable, ENGINE], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                  stderr=subprocess.PIPE, text=True, env=env)
+            procs.append((pr, json.dumps(payload)))
+        outs = [pr.communicate(raw, timeout=30) for pr, raw in procs]
+        self.assertTrue(all(o and not e for o, e in outs), outs)
+        self.assertEqual([p for p in os.listdir(os.path.join(self.data, "aidlc-gate")) if p.endswith(".tmp")], [])
+
+    def test_shim_swallows_broken_python(self):
+        if shutil.which("bash") is None:
+            self.skipTest("bash が無い")
+        fake = os.path.join(self.tmp, "bin")
+        os.makedirs(fake)
+        for name in ("python3", "python"):
+            path = os.path.join(fake, name)
+            with open(path, "w", encoding="utf-8") as f:
+                f.write("#!/bin/sh\necho 'Python was not found' >&2\nexit 49\n")
+            os.chmod(path, 0o755)
+        env = dict(os.environ, PATH=fake + os.pathsep + "/usr/bin:/bin", CLAUDE_PLUGIN_DATA=self.data)
+        r = subprocess.run(["bash", SHIM], input="{}", capture_output=True, text=True, env=env, timeout=30)
+        self.assertEqual((r.returncode, r.stdout, r.stderr), (0, "", ""))
+
 
 if __name__ == "__main__":
     unittest.main()
