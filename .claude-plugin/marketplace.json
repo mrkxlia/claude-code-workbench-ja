@@ -44,6 +44,11 @@
       "name": "usage-review",
       "source": "./plugins/usage-review",
       "category": "productivity"
+    },
+    {
+      "name": "pickup",
+      "source": "./plugins/pickup",
+      "category": "productivity"
     }
   ],
   "renames": {
