@@ -20,6 +20,10 @@ Claude Code をより快適に使うためのプラグイン・テンプレー�
 1. **何を作るかで土台を選ぶ**
    - コードで機能開発する → [AI-DLC](https://github.com/awslabs/aidlc-workflows)（レビューとセンサーを有効にして使う）。
      小さな機能なら [obra/superpowers](https://github.com/obra/superpowers)。このリポジトリには同等品を置かない
+     — いちばん簡単な使い方は [図つきの手引き](docs/aidlc/)
+
+     [![AI-DLC のいちばん簡単な使い方](docs/aidlc/how-to-use.svg)](docs/aidlc/)
+
    - 図・ドキュメント・レポート・設計書・マニュアルを作る → `pipeline` の `/pipeline:pipeline-setup`
 2. **既存リポジトリなら、先に現状を仕様化する（推奨）** — [daishir0/cc-rsg](https://github.com/daishir0/cc-rsg) 等で `SPEC.md` を逆引きしてから導入する。
    大きなリポジトリ（モノレポ・数十万行以上）は先に公式 [Monorepos and large repos](https://code.claude.com/docs/en/large-codebases) で足場を整える。
@@ -31,7 +35,7 @@ Claude Code をより快適に使うためのプラグイン・テンプレー�
 
 | プラグイン | 何をするか | 主な入口 | 自動 |
 |---|---|---|---|
-| [pipeline](plugins/pipeline/) | コード以外の成果物を、調査→要件→ブリーフ→作成→レビューのエージェント連鎖と3つの承認点で作る。承認点の要約、過去の設計書からの型の提案、設計書・マニュアル用のスキル、経緯を知らない目での完了検証も同梱 | `/pipeline-setup`・`/task-pipeline`・`/gate-summary`・`/past-patterns`・`/design-docs`・`/manual-write`・`/manual-check`・`/verify-fresh` | あり（AI-DLC の成果物が書かれたら承認点の要約を促す）。ほかは導入先へコピー（機密コミット防止・書き込みガード・SPEC 注入・更新漏れ通知） |
+| [pipeline](plugins/pipeline/) | コード以外の成果物を、調査→要件→ブリーフ→作成→レビューのエージェント連鎖と3つの承認点で作る。承認点の要約、過去の設計書からの型の提案、設計書・マニュアル用のスキル、経緯を知らない目での完了検証も同梱 | `/pipeline-setup`・`/task-pipeline`・`/gate-summary`・`/past-patterns`・`/design-docs`・`/manual-write`・`/manual-check`・`/verify-fresh` | 導入先へコピー（機密コミット防止・書き込みガード・SPEC 注入・更新漏れ通知） |
 | [cli-bridge](plugins/cli-bridge/) | 外部の AI コーディング CLI（Codex・Kiro）に read-only で相談・レビューを任せる | `/codex-ask`・`/kiro-ask`・`/kiro-review` | なし（プラン前レビューは手動配線の opt-in） |
 | [agent-review-panel](plugins/agent-review-panel/) | 複数ペルソナの敵対的パネルレビュー（ブラインド並列→相互批判→統合）。`deep`・`codex`・`kiro` で拡張 | `/review-panel` | なし |
 | [adoption-review](plugins/adoption-review/) | 外部の技術・OSS・論文・ポストを Web の一次情報から敵対的に評価し、採用可否を判定する | `/adoption-review` | なし |

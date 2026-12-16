@@ -6,6 +6,7 @@
 |------|------|
 | [`lessons.md`](lessons.md) | 過去 PR から蒸留した「繰り返さない判断」。何かを作る前に読む |
 | [`skill-authoring.md`](skill-authoring.md) | スキルの書き方（公式ガイド準拠。frontmatter・分冊基準・CI の検査との対応） |
+| [`aidlc/`](aidlc/) | AI-DLC のいちばん簡単な使い方（図つき）。コードの機能開発をこのリポジトリと組み合わせるとき |
 | [`evals/`](evals/) | 主要スキル5件の期待挙動シナリオと発火ケース。走らせ方は [`evals/README.md`](evals/README.md) |
 | [`decisions/`](decisions/) | 日付つきの決定記録（下記） |
 
@@ -45,4 +46,4 @@
 | [2026-12-15-plan1-rebuild](decisions/2026-12-15-plan1-rebuild.md) | pipeline の作り直し（質問・承認点の要約・過去の型）と grilling・model-setup の削除 |
 | [2026-12-16-sonnet-harness](decisions/2026-12-16-sonnet-harness.md) | Sonnet 主の環境で途中停止させない（受け入れ基準の確かめ方・止まる場所の列挙） |
 | [2026-12-16-pickup](decisions/2026-12-16-pickup.md) | 中断から戻るための3行メモ pickup と先行事例との線引き |
-| [2026-12-16-aidlc-gate-hook](decisions/2026-12-16-aidlc-gate-hook.md) | AI-DLC の承認点で gate-summary を自動で使わせるフック |
+| [2026-12-16-aidlc-gate-hook-removal](decisions/2026-12-16-aidlc-gate-hook-removal.md) | AI-DLC の承認点に要約を促すフックを外し、AI-DLC のルールで足す形にした |

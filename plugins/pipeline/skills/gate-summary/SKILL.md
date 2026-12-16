@@ -1,7 +1,7 @@
 ---
 name: gate-summary
 description: >-
-  フェーズの承認点で、保存済みの成果物を全文ではなく10行ほどの要約（決めたこと・受け入れ基準の要点・未解決の質問・仮定・次にすること・全文のパス）にして見せ、AskUserQuestion で承認を取る。task-pipeline の CP1・CP2 や AI-DLC の各ステージの承認、「要点だけ見せて承認を取って」で使う。
+  フェーズの承認点で、保存済みの成果物を全文ではなく10行ほどの要約（決めたこと・受け入れ基準の要点・未解決の質問・仮定・次にすること・全文のパス）にして見せ、AskUserQuestion で承認を取る。task-pipeline の CP1・CP2 や「要点だけ見せて承認を取って」で使う。
 argument-hint: "[承認対象の成果物のパス]"
 ---
 
@@ -13,8 +13,7 @@ argument-hint: "[承認対象の成果物のパス]"
 
 ## 手順
 
-1. 承認対象の成果物（引数のパス、task-pipeline なら `docs/task-pipeline/<slug>/` の requirements.md・brief.md、
-   AI-DLC なら直前のステージが書いたファイル。v2 は `aidlc/spaces/<space>/intents/<記録>/` の下、v1 は `aidlc-docs/` の下）を読む。
+1. 承認対象の成果物（引数のパス、task-pipeline なら `docs/task-pipeline/<slug>/` の requirements.md・brief.md）を読む。
    保存されていなければ、先に保存させる
 2. 次の形で、10行ほどの要約をチャットに出す（項目が無ければその行は省く）:
 
@@ -38,12 +37,19 @@ argument-hint: "[承認対象の成果物のパス]"
 
    `AskUserQuestion` が無い環境では、同じ要約と選択肢を本文で示し、明示の承認があるまで次へ進まない。
 
-## AI-DLC の承認ゲートで使うとき
+## AI-DLC では重ねない
 
-pipeline プラグインを入れていれば、AI-DLC のステージ成果物が書かれた時点でフックがこの手順を Claude に知らせるので、
-`/gate-summary` を打たなくてよい。AI-DLC v2 は自分の承認ゲート（Approve / Request Changes）を `AskUserQuestion` で出すので、
-そのときは手順2の要約だけを出し、手順3の選択肢は重ねない（質問は AI-DLC のゲートの1回だけ）。
-AI-DLC が `AskUserQuestion` で聞かない版（v1 など）では、手順3で聞く。
+AI-DLC v2 は各ステージの最後に、5〜10行の要約表と承認の質問（Approve / Request Changes）を必ず出す
+（AI-DLC の `core/aidlc-common/protocols/stage-protocol.md` の「Completion Messages」）。このスキルを重ねると要約が二重になるので使わない。
+AI-DLC の要約に「決めたこと・未解決の質問・置いた仮定」も出してほしいときは、AI-DLC が毎ステージ読み込むルールファイル
+`aidlc/spaces/<space>/memory/project.md` に次を足す:
+
+```markdown
+## 承認ゲートの要約
+- 各ステージの完了メッセージの要約では、成果物の表のあとに次の3行を足す:
+  決めたこと（1〜2行）／未解決の質問（件数と、1件ずつ「回答待ち」か「仮定で進める」か）／置いた仮定
+- 成果物の全文はチャットに貼らず、パスだけを示す
+```
 
 ## 守ること
 
