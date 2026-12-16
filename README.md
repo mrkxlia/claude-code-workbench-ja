@@ -39,6 +39,7 @@ Claude Code をより快適に使うためのプラグイン・テンプレー�
 | [learning-coach](plugins/learning-coach/) | Claude を教師役にして、変更や設計判断を人間が説明できるまで教える | `/deep-understand` | なし |
 | [task-band](plugins/task-band/) | プロンプトの上に、タスクの進捗と task-pipeline のフェーズ・承認待ちを1行で出す mod（トークン0） | `/task-band` | あり |
 | [usage-review](plugins/usage-review/) | Claude Code・Codex のログからトークン消費とセッション傾向を集計し、出典つきの改善策を出す。目的と制約に合う既存ツール（本体 `/usage`・ccusage・codeburn・prism 等）も選ぶ | `/usage-review` | なし |
+| [pickup](plugins/pickup/) | 中断した作業に5分で戻る3行の再開メモ。開いたときに前回の「いまどこ・次の一歩」を最初に出し、止まっている作業を全プロジェクト分並べる | `/pickup:pause`・`/pickup:pickup` | あり（開始時に表示・古いメモの書き直しを促す） |
 
 ## このリポジトリが持たないもの
 
