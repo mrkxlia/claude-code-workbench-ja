@@ -13,6 +13,7 @@ import time
 import unittest
 
 HOOK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "hooks", "pickup.py")
+SHIM = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "hooks", "pickup-hook.sh")
 
 NOTE = """# 再開メモ
 - いまどこ: 保存ボタンだけ未実装
@@ -166,6 +167,46 @@ class PickupTest(unittest.TestCase):
         r = subprocess.run([sys.executable, HOOK, "stop"], input="not json",
                            capture_output=True, text=True, env=env, timeout=30)
         self.assertEqual(r.returncode, 0)
+
+    # ---- シム
+
+    def fake_python(self):
+        fake = os.path.join(self.tmp, "bin")
+        os.makedirs(fake, exist_ok=True)
+        for name in ("python3", "python"):
+            path = os.path.join(fake, name)
+            with open(path, "w", encoding="utf-8") as f:
+                f.write("#!/bin/sh\necho 'Python was not found' >&2\nexit 49\n")
+            os.chmod(path, 0o755)
+        return dict(os.environ, PATH=fake + os.pathsep + "/usr/bin:/bin", CLAUDE_CONFIG_DIR=self.conf)
+
+    def test_shim_hook_modes_swallow_broken_python(self):
+        if shutil.which("bash") is None:
+            self.skipTest("bash が無い")
+        env = self.fake_python()
+        for mode in ("session-start", "stop"):
+            with self.subTest(mode=mode):
+                r = subprocess.run(["bash", SHIM, mode], input="{}", capture_output=True,
+                                   text=True, env=env, timeout=30)
+                self.assertEqual((r.returncode, r.stdout, r.stderr), (0, "", ""))
+
+    def test_shim_list_shows_broken_python(self):
+        if shutil.which("bash") is None:
+            self.skipTest("bash が無い")
+        r = subprocess.run(["bash", SHIM, "list"], input="", capture_output=True,
+                           text=True, env=self.fake_python(), timeout=30)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("Python was not found", r.stderr)
+
+    def test_shim_runs_engine(self):
+        if shutil.which("bash") is None:
+            self.skipTest("bash が無い")
+        self.write_note()
+        env = dict(os.environ, CLAUDE_CONFIG_DIR=self.conf, CLAUDE_PROJECT_DIR=self.proj)
+        r = subprocess.run(["bash", SHIM, "session-start"], input=json.dumps({"session_id": "s1", "source": "startup"}),
+                           capture_output=True, text=True, env=env, timeout=30)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("保存ボタンだけ未実装", json.loads(r.stdout)["systemMessage"])
 
 
 if __name__ == "__main__":
