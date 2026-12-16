@@ -48,7 +48,7 @@ Claude Code のサブエージェント・スキル・フックを組み合わ�
 | `/design-docs [フェーズ] [対象]` | 要件定義・基本設計・詳細設計・DB設計・図表を、フェーズごとに固定した章立てで書く |
 | `/manual-write [作りたいマニュアル]` | 業務マニュアル・手順書・runbook・操作マニュアル・チェックリストを、種類と形式を決めて出典つきの原則で書く |
 | `/manual-check [パス] [改訂 内容]` | 既存のマニュアルを manual-checker で検査し、選んだ指摘を直して再検査する／変更を反映する |
-| `/gate-summary [成果物のパス]` | 承認点で、全文ではなく10行ほどの要約を見せて `AskUserQuestion` で承認を取る。AI-DLC の各ステージの承認にも使える |
+| `/gate-summary [成果物のパス]` | 承認点で、全文ではなく10行ほどの要約を見せて `AskUserQuestion` で承認を取る。AI-DLC の各ステージの承認では、プラグインを入れるだけでフックが自動で使わせる（下記） |
 | `/past-patterns [作りたいもの \| 索引を更新]` | 過去の設計書の索引から、近い型（章立て・書きぶり）を出典つきで最大3つ提案する。索引の作成・更新もする |
 | `/verify-fresh [成果物] [完了条件]` | 作業の経緯を知らない `fresh-verifier` に、完了条件を満たさない理由を探させる。AI-DLC など他のワークフローの成果物にも使える |
 | `/notes` | 作業中の判断・逸脱・ハマりどころを `implementation-notes.md` に記録し続ける |
@@ -97,6 +97,31 @@ Claude Code のサブエージェント・スキル・フックを組み合わ�
 - **手順は実行しない。** 人が試走するための計画（書いた人以外・本番以外・前提をわざと崩す試験）を添えて返す
 - 根拠の一覧・確認できなかった出典・採否の経緯は [`docs/decisions/2026-10-10-manual-skills.md`](../../docs/decisions/2026-10-10-manual-skills.md)
 
+## AI-DLC の承認点で要約を自動で出す
+
+AI-DLC で進めるとき、毎回 `/gate-summary` を打たなくても承認点で10行ほどの要約が出るよう、pipeline プラグインには
+**導入するだけで動くフックが1つ**あります（`hooks/hooks.json`）。覚えることはありません。
+
+1. AI-DLC がステージの成果物を書くと（`Write`・`Edit` の直後）、フックが Claude の文脈に「このステージの承認を聞くときは
+   gate-summary の形の要約を出し、全文は貼らない」と短く伝える
+2. Claude は承認を聞く直前に要約を出す。AI-DLC v2 が自分の承認ゲート（Approve / Request Changes）を `AskUserQuestion` で
+   出すならそれを使い、gate-summary の選択肢は重ねない（質問は1回だけ）
+3. 伝えるのは**同じステージのフォルダにつき、あなたが返事をするまで1回だけ**。返事（選択肢を選ぶ・入力する）をすると数え直すので、
+   差し戻しで作り直したときや次のステージでは、また伝える
+
+| 置き場 | 対象 | 対象にしないもの |
+|---|---|---|
+| AI-DLC v2 | `aidlc/spaces/<space>/intents/<記録>/<フェーズ>/<ステージ>/*.md`・`aidlc/spaces/<space>/codekb/<repo>/*.md` | `aidlc-state.md`・`audit/`・`verification/`・`initialization/`・`archive/`・`.aidlc-engine/`・`memory.md`・`*-questions.md` |
+| AI-DLC v1 | `aidlc-docs/<フェーズ>/**/*.md` | `aidlc-docs/` 直下（`aidlc-state.md`・`audit.md`）・`*-questions.md` |
+
+- 依存は bash と Python 3（標準ライブラリのみ）。Windows は Git Bash で動く。Python が無い・動かないときは黙って何もしない。
+  **bash が無い環境（純 PowerShell）ではこのフックの起動が失敗する**ので、その環境ではプラグインのフックを止めるか、bash を入れる（PowerShell 版は持たない）
+- 伝えるのはステージで最初に書いた時点なので、長いステージでは承認を聞くころに文脈の奥へ下がっていることがある。
+  また成果物をサブエージェントが書いた場合は、伝わる先がそのサブエージェントになる
+- 「もう伝えた」の記録はセッションごとの小さな JSON（`CLAUDE_PLUGIN_DATA` の下、無ければ `~/.claude/pipeline/aidlc-gate/`）。7日で消す
+- 承認ゲートを聞かない編集（頼まれた単発の修正など）では、Claude は伝えられた手順を使わない。フックは承認そのものには関わらず、
+  Auto Mode でも AI-DLC のゲートは `AskUserQuestion` で返事を待つ
+
 ## ファイル構成
 
 ```
@@ -116,7 +141,10 @@ pipeline/
 │   ├── verify-fresh/SKILL.md                # 経緯を知らない目での完了検証
 │   ├── pipeline-improve/SKILL.md            # 自己改善ループ
 │   └── pipeline-setup/{SKILL.md,references/}# 導入（deliverable-mode.md / spec-summary.md / windows.md）
+├── tests/test_aidlc_gate.py                 # AI-DLC の要約フックのテスト
 ├── hooks/
+│   ├── hooks.json                           # プラグインとして自動で動くのは AI-DLC の要約フックだけ
+│   ├── aidlc-gate-hook.sh, aidlc_gate.py    # AI-DLC のステージ成果物に気づき、承認点の要約を促す
 │   ├── block-secrets-commit.{sh,ps1}        # 機密ファイルのコミットをブロック
 │   ├── guard-deliverable-writes.{sh,ps1}    # 出力ディレクトリ外への書き込みを ask で確認
 │   ├── guard-builder-paths.{sh,ps1}         # ビルダーの担当外パスへの書き込みを exit 2 で拒否（frontmatter から）
@@ -125,8 +153,9 @@ pipeline/
 └── setup/settings.json                      # フック配線のサンプル
 ```
 
-プラグイン導入で自動配信されるのはスキルとエージェントです。CLAUDE.md サンプル・フックはプロジェクトごとの
-差し替え（出力ディレクトリなど）が前提なので、`pipeline-setup` が対象リポジトリへコピーしてカスタマイズします。
+プラグイン導入で自動配信されるのはスキルとエージェント、それに AI-DLC の要約フック（`hooks.json` に載っている1つ）だけです。
+CLAUDE.md サンプルとそれ以外のフックはプロジェクトごとの差し替え（出力ディレクトリなど）が前提なので、
+`pipeline-setup` が対象リポジトリへコピーしてカスタマイズします。
 
 ## セットアップ
 

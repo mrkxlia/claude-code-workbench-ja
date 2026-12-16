@@ -14,7 +14,8 @@ argument-hint: "[承認対象の成果物のパス]"
 ## 手順
 
 1. 承認対象の成果物（引数のパス、task-pipeline なら `docs/task-pipeline/<slug>/` の requirements.md・brief.md、
-   AI-DLC なら直前のステージが `aidlc-docs/` に書いたファイル）を読む。保存されていなければ、先に保存させる
+   AI-DLC なら直前のステージが書いたファイル。v2 は `aidlc/spaces/<space>/intents/<記録>/` の下、v1 は `aidlc-docs/` の下）を読む。
+   保存されていなければ、先に保存させる
 2. 次の形で、10行ほどの要約をチャットに出す（項目が無ければその行は省く）:
 
    ```
@@ -36,6 +37,13 @@ argument-hint: "[承認対象の成果物のパス]"
    | ここで止める | 中断と理由を記録して終える |
 
    `AskUserQuestion` が無い環境では、同じ要約と選択肢を本文で示し、明示の承認があるまで次へ進まない。
+
+## AI-DLC の承認ゲートで使うとき
+
+pipeline プラグインを入れていれば、AI-DLC のステージ成果物が書かれた時点でフックがこの手順を Claude に知らせるので、
+`/gate-summary` を打たなくてよい。AI-DLC v2 は自分の承認ゲート（Approve / Request Changes）を `AskUserQuestion` で出すので、
+そのときは手順2の要約だけを出し、手順3の選択肢は重ねない（質問は AI-DLC のゲートの1回だけ）。
+AI-DLC が `AskUserQuestion` で聞かない版（v1 など）では、手順3で聞く。
 
 ## 守ること
 
