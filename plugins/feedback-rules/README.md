@@ -103,7 +103,8 @@ python3 "$E" sync-rules          # count 3 以上かつ paths つきのルール
 
 - **python3**（標準ライブラリのみ）。PyYAML があれば使い、無ければ
   自前の mini パーサにフォールバックします（frontmatter の値は1行で書いてください）。
-- **python3 が無い環境では、フックは黙って素通りします**（exit 0）。
+- **python3 が無い・動かない環境（Windows のストア版の呼び出し口、Python 2 など）では、フックは黙って素通りします**（exit 0）。
+  `stats`・`sync-rules`・`doctor` を人が呼んだときは、失敗をそのまま表示します。
 - 環境変数 `CLAUDE_FEEDBACK_DIR`（ルール置き場の差し替え・テスト用）、
   `CLAUDE_FEEDBACK_BUDGET`（注入の文字数予算。既定 3000）。
 

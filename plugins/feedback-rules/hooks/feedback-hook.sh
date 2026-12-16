@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # feedback-hook.sh — feedback_rules.py を呼ぶだけの薄いシム
 #
-# python3 が無い環境では **黙って素通り**する（exit 0）。フックが毎ターン失敗し続けて
-# 作業の邪魔をするより、検知できないほうがマシ、という設計方針。
+# python3 が無い・動かない環境（Windows のストア版の呼び出し口、Python 2 など）では、フックとして
+# 呼ばれたとき **黙って素通り**する（exit 0）。フックが毎ターン失敗し続けて作業の邪魔をするより、
+# 検知できないほうがマシ、という設計方針。stats・sync-rules・doctor は人が呼ぶので、失敗はそのまま見せる。
+# 判定はすべて stdout の JSON で返すので（exit 2 は使わない）、終了コードを 0 に揃えても判定は変わらない。
 #
 #   使い方: bash feedback-hook.sh {inject|guard|stop-check|stats|sync-rules|doctor}
 #   標準入力にフックの JSON をそのまま渡す（inject / guard / stop-check）。
@@ -30,4 +32,12 @@ for candidate in python3 python; do
 done
 [ -n "$PY" ] || exit 0
 
-exec "$PY" "$ENGINE" "$MODE"
+case "$MODE" in
+  inject|guard|stop-check|stop_check)
+    "$PY" "$ENGINE" "$MODE" 2>/dev/null
+    exit 0
+    ;;
+  *)
+    exec "$PY" "$ENGINE" "$MODE"
+    ;;
+esac

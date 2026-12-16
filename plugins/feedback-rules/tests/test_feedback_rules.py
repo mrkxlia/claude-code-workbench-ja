@@ -12,6 +12,7 @@ import tempfile
 import unittest
 
 HOOK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "hooks", "feedback_rules.py")
+SHIM = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "hooks", "feedback-hook.sh")
 
 RULE_WARN_BASH = """---
 name: no-rm-rf
@@ -115,6 +116,43 @@ class StopCheckBaselineTest(HookTestBase):
         self.run_hook("inject", {"session_id": "s4", "prompt": "again"})
         with open(os.path.join(self.fb, ".baseline.s4.json")) as f:
             self.assertNotIn("c.txt", json.load(f))
+
+
+@unittest.skipIf(shutil.which("bash") is None, "bash が無い")
+class ShimTest(HookTestBase):
+    def fake_python_env(self):
+        fake = os.path.join(self.root, "fakebin")
+        os.makedirs(fake, exist_ok=True)
+        for name in ("python3", "python"):
+            path = os.path.join(fake, name)
+            with open(path, "w", encoding="utf-8") as f:
+                f.write("#!/bin/sh\necho 'Python was not found' >&2\nexit 49\n")
+            os.chmod(path, 0o755)
+        return dict(os.environ, PATH=fake + os.pathsep + "/usr/bin:/bin",
+                    CLAUDE_PROJECT_DIR=self.root, CLAUDE_FEEDBACK_DIR=self.fb)
+
+    def test_hook_modes_swallow_broken_python(self):
+        env = self.fake_python_env()
+        for mode in ("inject", "guard", "stop-check"):
+            with self.subTest(mode=mode):
+                r = subprocess.run(["bash", SHIM, mode], input="{}", capture_output=True,
+                                   text=True, cwd=self.root, env=env, timeout=30)
+                self.assertEqual((r.returncode, r.stdout, r.stderr), (0, "", ""))
+
+    def test_doctor_shows_broken_python(self):
+        r = subprocess.run(["bash", SHIM, "doctor"], input="", capture_output=True,
+                           text=True, cwd=self.root, env=self.fake_python_env(), timeout=30)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("Python was not found", r.stderr)
+
+    def test_guard_decision_passes_through_shim(self):
+        self.write_rule("no-rm-rf", RULE_WARN_BASH)
+        env = dict(os.environ, CLAUDE_PROJECT_DIR=self.root, CLAUDE_FEEDBACK_DIR=self.fb)
+        payload = {"tool_name": "Bash", "tool_input": {"command": "rm -rf build"}}
+        r = subprocess.run(["bash", SHIM, "guard"], input=json.dumps(payload), capture_output=True,
+                           text=True, cwd=self.root, env=env, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("rm -rf は使わないこと", r.stdout)
 
 
 if __name__ == "__main__":
