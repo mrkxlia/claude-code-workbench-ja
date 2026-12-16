@@ -1,6 +1,6 @@
 {
   "name": "pipeline",
-  "version": "6.0.0",
+  "version": "6.1.0",
   "description": "コード以外の成果物（drawio 図・ドキュメント・レポート・設計書）を、5エージェントの連鎖（調査 → 成果物要件 → 作業ブリーフ → 作成 → レビュー）と3つの人間承認で作るパイプラインテンプレート（task-pipeline）。承認点を10行ほどの要約と AskUserQuestion で出す gate-summary、過去の設計書の索引から型を提案する past-patterns、設計書の章立てを5フェーズで固定して Word・Excel でも納める design-docs と、フェーズ間整合を検査する design-doc-checker、業務マニュアル・手順書・runbook・チェックリストを公的ガイド等に基づく出典つきの原則で書く manual-write と、既存のマニュアルを検査して直す manual-check（検査は manual-checker）、経緯を知らない目で完了を検証する verify-fresh（fresh-verifier）、作業判断を記録する notes、運用実績から定義を改善する pipeline-improve、対象リポジトリへ一式を導入する pipeline-setup を含む（スキル10種・エージェント8種）。コードの機能開発は扱わない（AI-DLC や obra/superpowers を使う）。",
   "author": {
     "name": "mrkxlia",

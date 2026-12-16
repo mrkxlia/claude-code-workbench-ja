@@ -43,3 +43,4 @@
 | [2026-12-10-usage-review](decisions/2026-12-10-usage-review.md) | usage-review の設計と既存ツールの比較 |
 | [2026-12-15-plan1-cleanup](decisions/2026-12-15-plan1-cleanup.md) | 方向（AI-DLC を土台・自作は隙間だけ）と最初の整理 |
 | [2026-12-15-plan1-rebuild](decisions/2026-12-15-plan1-rebuild.md) | pipeline の作り直し（質問・承認点の要約・過去の型）と grilling・model-setup の削除 |
+| [2026-12-16-sonnet-harness](decisions/2026-12-16-sonnet-harness.md) | Sonnet 主の環境で途中停止させない（受け入れ基準の確かめ方・止まる場所の列挙） |
