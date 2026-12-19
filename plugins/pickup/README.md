@@ -69,6 +69,13 @@
 
 pickup は**自分が戻るため**だけの道具で、①開いた瞬間に3行が出る、②次の一歩を5分の1手に限る、③全プロジェクトの止まっている作業を1か所で見る、の3点に絞っています。
 
+## 導入
+
+```
+/plugin marketplace add mrkxlia/claude-code-workbench-ja
+/plugin install pickup@workbench-ja
+```
+
 ## コピー導入（マーケットプレイスが使えないとき）
 
 1. `plugins/pickup/hooks/` を `~/.claude/pickup-plugin/hooks/` などにコピーする

@@ -38,6 +38,7 @@ Claude Code のサブエージェント・スキル・フックを組み合わ�
 | `deliverable-builder` | ブリーフどおりに成果物を作る。**Skill ツール**を持ち、CLAUDE.md の「利用可能なスキル」表で許可された drawio 等を呼べる |
 | `final-reviewer` | 成果物を要件・ブリーフと突き合わせ、ギャップを Critical / Important / Minor で報告する（read-only） |
 | `design-doc-checker` | 設計書のフェーズ間の矛盾・用語ゆれ・実コードとの乖離を検査する（read-only・design-docs 用） |
+| `fresh-verifier` | 作業の経緯を知らないまま、完了条件を満たさない理由を探す（read-only・verify-fresh 用） |
 | `manual-checker` | マニュアルを8群の検査項目（種類・構成・ステップ・安全と回復・語彙・論理・ライフサイクル・形式別）で検査し、場所と直し方つきで報告する（read-only・manual-write / manual-check 用） |
 
 ## スキル

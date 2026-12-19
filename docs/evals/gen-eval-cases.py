@@ -1,7 +1,7 @@
 """docs/evals の Markdown から `claude plugin eval` のケースを生成する。
 
 使い方: python3 docs/evals/gen-eval-cases.py <plugin> <出力ディレクトリ>
-  例: python3 docs/evals/gen-eval-cases.py model-setup /tmp/x/model-setup/evals
+  例: python3 docs/evals/gen-eval-cases.py pipeline /tmp/x/pipeline/evals
 
 生成するもの:
   - 発火ケース: triggers.md の「## <plugin>」表の1行 = 1ケース（tool_used グレーダー）

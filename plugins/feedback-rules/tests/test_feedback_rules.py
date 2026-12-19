@@ -110,6 +110,17 @@ class StopCheckBaselineTest(HookTestBase):
         out = self.run_hook("stop-check", {"session_id": "s3"})
         self.assertEqual(out.get("decision"), "block")
 
+    def test_loop_cutoff_is_shown_to_user(self):
+        # シムは stderr を捨てるので、打ち切りの知らせは stdout の systemMessage で届く必要がある
+        self.write_rule("no-todo", RULE_STOP_TODO)
+        self.run_hook("inject", {"session_id": "s5", "prompt": "hello"})
+        self.write("b.txt", "TODO new\n")
+        out = self.run_hook("stop-check", {"session_id": "s5"})
+        while out and out.get("decision") == "block":
+            out = self.run_hook("stop-check", {"session_id": "s5", "stop_hook_active": True})
+        self.assertIn("ループを打ち切ります", out["systemMessage"])
+        self.assertNotIn("decision", out)
+
     def test_baseline_is_written_once(self):
         self.run_hook("inject", {"session_id": "s4", "prompt": "hello"})
         self.write("c.txt", "later\n")
