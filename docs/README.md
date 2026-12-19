@@ -20,7 +20,6 @@
 
 | 記録 | 主題 |
 |------|------|
-| [2026-09-03-fable-5-1-audit](decisions/2026-09-03-fable-5-1-audit.md) | model-setup の監査 |
 | [2026-09-03-long-run-constraints-and-spec-load](decisions/2026-09-03-long-run-constraints-and-spec-load.md) | pipeline の SPEC 注入フック |
 | [2026-09-05-design-doc-subagents](decisions/2026-09-05-design-doc-subagents.md) | pipeline の design-docs・design-doc-checker |
 | [2026-09-05-feedback-rules](decisions/2026-09-05-feedback-rules.md) | feedback-rules の設計と先行事例 |
@@ -47,3 +46,4 @@
 | [2026-12-16-sonnet-harness](decisions/2026-12-16-sonnet-harness.md) | Sonnet 主の環境で途中停止させない（受け入れ基準の確かめ方・止まる場所の列挙） |
 | [2026-12-16-pickup](decisions/2026-12-16-pickup.md) | 中断から戻るための3行メモ pickup と先行事例との線引き |
 | [2026-12-16-aidlc-gate-hook-removal](decisions/2026-12-16-aidlc-gate-hook-removal.md) | AI-DLC の承認点に要約を促すフックを外し、AI-DLC のルールで足す形にした |
+| [2026-12-19-consistency-yagni](decisions/2026-12-19-consistency-yagni.md) | 全体の整合チェックと YAGNI での削除（古い監査表・移行案内・数の写し） |

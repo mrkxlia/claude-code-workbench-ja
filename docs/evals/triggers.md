@@ -21,7 +21,6 @@
 | verify-fresh | not | この関数のユニットテストを書いて |
 | verify-fresh | not | 独立した3つの調査を並列で進めて |
 | gate-summary | should | この基本設計書、全部は読めないので要点だけ見せて承認を取って |
-| gate-summary | should | AI-DLC の要件のステージが終わったので、要約して承認をもらう形にして |
 | gate-summary | not | この基本設計書の誤字と表記ゆれを直して |
 | past-patterns | should | 前に作った通知基盤の基本設計書に書き方を寄せたいので、似たものを探して |
 | past-patterns | should | 過去の設計書フォルダの索引を最新にして |

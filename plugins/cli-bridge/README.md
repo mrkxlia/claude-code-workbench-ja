@@ -37,13 +37,6 @@ Claude Code プラグインとして配布されており、レビューと実�
 - **プラン提示前の Codex レビュー**（`plan-review-codex.sh`）— 公式のゲートは Stop 時のレビューだけ
 - `/kiro-review`・`/kiro-ask` — Kiro 側には公式相当のプラグインが見つかっていない
 
-## 旧 codex-bridge / kiro-bridge を入れていた場合
-
-`/codex-review`・`/codex-implement` は公式の `/codex:review`・`/codex:rescue` に、`kiro-bridge` はこのプラグインに置き換わりました。
-改名はマーケットプレイスの `renames` で自動的に引き継がれますが、リモートソースでは `plugin-cache-miss` になるため
-`/plugin install cli-bridge@workbench-ja` を一度だけ実行してください（[Plugin marketplaces](https://code.claude.com/docs/en/plugin-marketplaces)、2026-09-19 取得）。
-`plan-review-codex.sh` の状態ディレクトリ（`.claude/codex-bridge/`）は、進行中のゲートが二重に開かないよう旧名のままです。
-
 ## なぜこの構成か
 
 - **スキル（入口）／エージェント（実行）の分業**: スキルは発動条件・入力整理・結果提示を担い、
@@ -232,5 +225,3 @@ Claude は「先に `/codex-ask` でプランをレビューさせ、致命的�
 - Kiro CLI（[headless モード](https://kiro.dev/docs/cli/headless/)・[ツール権限](https://kiro.dev/docs/cli/chat/permissions/)）
 - eddiearc/codex-delegator（委譲スキルのプロンプト型）
 - hamelsmu/claude-review-loop（レビューループ plugin の構成）
-
-廃止の経緯は [`docs/decisions/2026-09-19-retire-codex-bridge-and-cli-bridge.md`](../../docs/decisions/2026-09-19-retire-codex-bridge-and-cli-bridge.md) を参照してください。

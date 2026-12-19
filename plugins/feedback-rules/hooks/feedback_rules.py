@@ -779,9 +779,10 @@ def cmd_stop_check(payload):
             clear_attempts(ap)
         attempts = bump_attempts(ap) if ap else 1
         if attempts > MAX_STOP_ATTEMPTS:
-            sys.stderr.write(
-                "[feedback-stop-check] %d 回連続でブロックしました。ループを打ち切ります。手動確認を。\n"
-                % MAX_STOP_ATTEMPTS)
+            # stderr はフックのシムが捨てるので、人に見せる知らせは systemMessage で返す
+            emit({"systemMessage":
+                  "[feedback-stop-check] %d 回連続でブロックしました。ループを打ち切ります。手動確認を。"
+                  % MAX_STOP_ATTEMPTS})
             if ap:
                 clear_attempts(ap)
             return 0
