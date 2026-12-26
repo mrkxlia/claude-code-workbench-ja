@@ -36,13 +36,13 @@
 | [aws-samples/sample-claude-code-plugins-for-startups](https://github.com/aws-samples/sample-claude-code-plugins-for-startups)（MIT-0） | CIDR やエンドポイントの一覧はあるが、公式の評価スキルと重なる |
 | [nitinjain999/platform-skills](https://github.com/nitinjain999/platform-skills)（Apache-2.0） | Kubernetes と GitOps が中心。TLS ポリシーの例が一世代前 |
 | [mukul975/Anthropic-Cybersecurity-Skills](https://github.com/mukul975/Anthropic-Cybersecurity-Skills)（Apache-2.0）・[kaandgnsh/Claude-Blue](https://github.com/kaandgnsh/Claude-Blue)（MIT） | AD が攻撃・検知・点検に細かく分かれ、設計の見直しには1本で済む方を選んだ |
-| [cloudthinker-ai/CloudSkills](https://github.com/cloudthinker-ai/CloudSkills) の `dns-cutover-runbook`・[ericrisco/rsc-harness](https://github.com/ericrisco/rsc-harness) の `domains-dns`（MIT） | レコードや NS の切り替えはあるが、手順に DNSSEC の DS を外す段が無い。前者はライセンスの記載も見つからない |
+| [cloudthinker-ai/CloudSkills](https://github.com/cloudthinker-ai/CloudSkills) の `dns-cutover-runbook`・[ericrisco/rsc-harness](https://github.com/ericrisco/rsc-harness) の `domains-dns`（MIT） | レコードや NS の切り替えはあるが、切り替え手順の中に DNSSEC を外す段が無い（後者は別冊に注意が1文ある）。アカウントをまたぐ Route 53 の移行も扱わない。前者はライセンスの記載が見つからない |
 | [affaan-m/ECC](https://github.com/affaan-m/ECC)・[anthropics/knowledge-work-plugins](https://github.com/anthropics/knowledge-work-plugins) の設計判断スキル | 英語で、日本語のひな形と検査がある `adr-writer` を選んだ |
 
 ### 自作を残した理由
 
-- **infra-check** — 次は、上のどのスキルの本文にも見つからなかった。閉域の ECS に要るエンドポイントの組と S3 への送信許可を合わせて見ること、
-  IaC で TLS ポリシーを省略すると古い既定値になること、Route 53 への移行で DS を外す・待つ・戻すまでの順序と「無い」応答のキャッシュ。
+- **infra-check** — 次を通して扱うものは、読んだスキルの本文に見つからなかった。閉域の ECS に要るエンドポイントの組と S3 への送信許可を合わせて見ること、
+  IaC で TLS ポリシーを省略すると古い既定値になること、Route 53 への移行で DS を外す・待つ・替える・戻すまでの順序と、「無い」という応答のキャッシュ。
   AD・監視・全体評価の項目は消し、14項目だけにした。`cutover-plan` は当日の計画書の型なので、DNS の順序をその中身として渡す
 - **gate-summary の「いちばん効く判断」** — 承認の質を扱う [shimo4228/human-gate](https://github.com/shimo4228/human-gate) は作者が 2026-08-02 に引退させ、
   [dmgrok/claude-cognitive-surrender](https://github.com/dmgrok/claude-cognitive-surrender) は承認の速さを測る実験用の CLI で、設定ファイルにフックを入れる。
