@@ -1,0 +1,20 @@
+{
+  "name": "infra-check",
+  "version": "0.1.0",
+  "description": "AWS・DNS・Active Directory の設計書・手順書・IaC を、見落としやすい点の一覧と照合するスキル（infra-check）。既定値の古さ・閉域の経路・切り替えの順序・復旧できるか・通知が人に届くかを、書く前には設計の条件として、書いた後には不足の指摘として出す。項目ごとに公式文書と元の記事の出典を持ち、AWS 環境は変更しない。全体を網羅する評価は AWS 公式の aws-well-architected-review に任せる。",
+  "author": {
+    "name": "mrkxlia",
+    "url": "https://github.com/mrkxlia"
+  },
+  "homepage": "https://github.com/mrkxlia/claude-code-workbench-ja/tree/main/plugins/infra-check",
+  "repository": "https://github.com/mrkxlia/claude-code-workbench-ja",
+  "license": "MIT",
+  "keywords": [
+    "aws",
+    "infrastructure",
+    "dns",
+    "active-directory",
+    "design-review",
+    "japanese"
+  ]
+}

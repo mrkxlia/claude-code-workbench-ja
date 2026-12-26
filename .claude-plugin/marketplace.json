@@ -11,6 +11,11 @@
       "category": "workflow"
     },
     {
+      "name": "infra-check",
+      "source": "./plugins/infra-check",
+      "category": "workflow"
+    },
+    {
       "name": "agent-review-panel",
       "source": "./plugins/agent-review-panel",
       "category": "workflow"

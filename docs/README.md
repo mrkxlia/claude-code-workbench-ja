@@ -47,3 +47,4 @@
 | [2026-12-16-pickup](decisions/2026-12-16-pickup.md) | 中断から戻るための3行メモ pickup と先行事例との線引き |
 | [2026-12-16-aidlc-gate-hook-removal](decisions/2026-12-16-aidlc-gate-hook-removal.md) | AI-DLC の承認点に要約を促すフックを外し、AI-DLC のルールで足す形にした |
 | [2026-12-19-consistency-yagni](decisions/2026-12-19-consistency-yagni.md) | 全体の整合チェックと YAGNI での削除（古い監査表・移行案内・数の写し） |
+| [2026-12-26-bookmark-articles-to-skills](decisions/2026-12-26-bookmark-articles-to-skills.md) | ブックマーク記事の学びをスキルにする採否（infra-check の新設と pipeline の補強。記事の照合用） |
