@@ -11,8 +11,8 @@
       "category": "workflow"
     },
     {
-      "name": "infra-check",
-      "source": "./plugins/infra-check",
+      "name": "bookshelf",
+      "source": "./plugins/bookshelf",
       "category": "workflow"
     },
     {

@@ -1,93 +1,109 @@
-# 2026-12-26 — ブックマーク記事の学びをスキルにする（OSS に任せるものと、infra-check・pipeline で持つもの）
+# 2026-12-26 — ブックマーク記事を、忘れずに使う形にする
 
-## 目的
+## 結論
 
-記事は読んでも、使う場面で思い出せない。思い出さなくても効くように、作業の途中で発動するスキルに入れる。
-対象はブックマークのうち、インフラ・開発・設計書づくりに関わる記事。本文を読めたものだけを採否の対象にし、
-重要な事実は公式文書で確かめ直した（取得日はいずれも 2026-12-26。一部は検索側の保存版で、最も古いものは 2026-11-29）。
+記事の学びをスキルに書き写すのをやめ、**保存した記事の題名の一覧をセッションの開始時に渡し、効く場面で Claude に知らせてもらう**
+（[bookshelf](../../plugins/bookshelf/)）。記事そのものが資料のまま残り、新しい記事は保存するだけで対象になる。
 
-## 判断の基準
+人が承認や検証をする場面の型だけは、記事から pipeline に4か所足す。
 
-1. **もっと良い OSS のスキルがあれば、それを使う。** 自作するのは、本文を読み比べて無かった点だけにする（[教訓1](../lessons.md)）
-2. **記事を1本1スキルにしない。** 発火句が増えるほど、ほかのスキルの説明が一覧から落ちる
-   （[description 予算](2026-10-03-skill-description-budget.md)）
-3. **既存のスキルに置けるなら、そこへ足す**
+困りごとは「知識が無い」ではなく「読んでも、使う場面で思い出せない」だった。最初に作った照合リストのスキルは、下の測定で役に立たないと分かって外した。
 
-## OSS との比較と結論
+## 測ったこと
 
-30ほどのリポジトリを取得し、README ではなく SKILL.md・references・スクリプトの本文を読んだ（実行はしていない）。
-見たのは、使う場面に合うか・更新・ライセンス・日本語・何を動かすか。
+2026-12-26、設計書・依頼文はすべて架空。採点に使った「正解」も、同じ系統のモデルが記事の題名と要約から作っている。
 
-| 範囲 | 結論 | 使うもの | 理由 |
+### 1. 記事の知識をスキルにすると、設計の見落としは減るか → 減らなかった
+
+閉域の ECS と DNS 移行の落とし穴14項目を持つスキル（infra-check）を作り、落とし穴を仕込んだ設計書と手順書を、
+スキルあり・なしの別々の文脈に読ませた。
+
+| 対象 | 仕込んだ落とし穴 | スキルなし | スキルあり |
 |---|---|---|---|
-| AWS 全体の設計（CIDR・権限・検知・バックアップと復旧） | **置き換え** | AWS 公式 [aws/agent-toolkit-for-aws](https://github.com/aws/agent-toolkit-for-aws) の `aws-well-architected-review`（Apache-2.0・2026-12-24 更新） | 公式文書をその場で読み、根拠つきで全項目を見る。設計書だけの評価もできる。自作の一覧は古くなる |
-| Active Directory | **置き換え** | [ranilojohn/claude-blue](https://github.com/ranilojohn/claude-blue) の `defensive-ad-hardening`（MIT・2026-10-25 更新） | 委任・gMSA・LAPS・krbtgt・権限の経路に加え、証明書サービスと 2026 年の RC4 廃止まで扱い、自作の6項目より広い。文書だけで何も動かさない |
-| 監視・非機能要件 | **置き換え** | [mamezou/mamezou-agent-kit](https://github.com/mamezou/mamezou-agent-kit) の `observability-design`・`nfr-writer`（Apache-2.0・2026-12-26 更新） | 日本語で、ひな形・記入例・検査スクリプトがある。通知先や通知の試験、測れる目標値まで検査する |
-| 設計判断の記録 | **組み合わせ** | 同じく `adr-writer` | 案の比較・劣る点・見直し条件・置き換え関係まで検査する。基本設計書には、判断の一覧とリンクだけを残す |
-| 閉域の ECS・TLS の既定値・Vault Lock の保持範囲・DNS の移行 | **自作を残す** | `infra-check` | 下の「残した理由」 |
-| 承認点の要約（gate-summary） | **自作を残す** | — | 同上 |
-| 完了の検証（verify-fresh） | **自作を残す** | — | 同上 |
+| 閉域の帳票システムの基本設計書と ALB の Terraform | 7 | 7 | 7 |
+| Route 53 への DNS 移行の手順書 | 6 | 6 | 6 |
 
-### 見送った候補
+どちらも、仕込んでいない問題も6〜8件見つけた。1行の依頼で「閉域の ECS の Terraform」「DNS 移行の手順書」を**書かせても**、
+スキルなしで主な点（S3 への送信許可・TLS ポリシーの明記・TTL を先に下げる・DS を先に外す・旧ゾーンを残す）が入った。
 
-| 候補 | 理由 |
+モデルが既定でやることの言い直しは、残す理由にならない（[教訓10](../lessons.md)）。infra-check は外した。
+Sonnet・Haiku では測れていないので、見落としが実際に出たら `git show 22c2ee0:plugins/infra-check/skills/infra-check/references/checks.md` で引ける。
+
+### 2. 「この依頼に、この記事が効く」を誰が見つけるか → 語の照合は外れ、Claude は当てた
+
+仕事の記事67件に対し、記事の言い回しに寄せない普段の依頼文40件（効く記事つき）と、どの記事も効かない依頼文40件で比べた。
+
+| 方法 | 効く記事を出せた | 要らないのに出した |
+|---|---|---|
+| 依頼文と題名・タグの語を照合するフック | 2 / 40 | 3 / 40 |
+| 題名の一覧を渡し、Claude が選ぶ | 40 / 40（1回目は 39 / 40） | 0 / 40 |
+
+自分で書いた依頼文では、語の照合も18 / 24 当たって見えた。題名の言葉に引きずられていたためで、作り手の例だけで判断していたら間違えた。
+
+まとめて選ばせた値なので、実際の会話ではこれより下がりうる。1件ずつの会話でも4件試し、コンテナの起動失敗・後輩への依頼文・要件の線引きの3件では
+最初に記事を知らせて本文を使い、ボタンの色を変えるだけの1件では何も言わなかった。
+
+### 3. フックが本当に動くか
+
+Claude Code に `--plugin-dir` で読み込ませ、開始時にフックが動いて一覧が文脈に入ることをログで確かめた。
+会話の続きは、測った環境で Claude Code がサインインしていないため確かめていない。
+
+## テーマごとの行き先
+
+| 記事のテーマ | 効かせる形 | 理由 |
+|---|---|---|
+| ネットワーク・運用と監視・セキュリティ | bookshelf だけ | 知識は Claude が持っている（測定1）。効くのは、自分が読んだ記事と結びつくこと |
+| 仕事の進め方（依頼・報告・議事録・教え方・資料） | bookshelf だけ | 使う場面が Claude Code に限らず、毎回守る手順でもない。1本ずつスキルにすると説明の予算を使い、ほかのスキルが落ちる |
+| AI に書かせて確かめる | pipeline の4か所 ＋ bookshelf | 人が承認・検証する場面は型が決まっている。型に入れれば、思い出さなくても毎回出る |
+| AI の日本語・見た目 | OSS（[nihongo](https://github.com/AnIT012/nihongo)・公式 `frontend-design`）＋ bookshelf | すでに良いものがある |
+| エージェント・機械学習・知識の共有 | bookshelf だけ | 事例や教材で、作業の手順にならない |
+| 私生活 | 対象外 | 仕事の会話に混ぜない（`category: personal` は渡さない） |
+
+### pipeline に足した4か所
+
+| 足したもの | 元の記事 | 効く場面 |
+|---|---|---|
+| 基本設計書の「設計判断と理由」 | [AIに設計を書かせるだけで、理解負債と実装漏れが激減した話](https://zenn.dev/peoplex_blog/articles/58d1235f59f88a) | 基本設計書を書くとき。抜けは `design-doc-checker` が見つける |
+| 「現行踏襲を書かない」「仮定に期限と、違ったときに直す所」 | [要件定義のコツ](https://dev.classmethod.jp/articles/requirements-definition-tips-with-examples/) | 要件定義と、仮定で進めると決めたとき |
+| 承認の要約の「いちばん効く判断」 | [AI-DLC で認知的降伏に抗うチームづくり](https://speakerdeck.com/yuukiyo/building-teams-that-resist-cognitive-surrender-in-ai-dlc) | 承認点で、流し読みのまま承認しないとき |
+| 検証の指摘の「誰が・いつ・何に困るか」 | [仕様書に書けない品質をどう扱うか](https://share.google/CoYR0Bb0oyyIhXI5E)・[AI開発で認知負荷を下げるささやかな工夫](https://zenn.dev/choimake/articles/ai-dev-cognitive-load-tips) | 指摘を直すか選ぶとき |
+
+## 比べた形
+
+| 形 | 見送った理由 |
 |---|---|
-| [ferdinandobons/AWSBestPracticesSkill](https://github.com/ferdinandobons/AWSBestPracticesSkill)（MIT） | サービス別で出典もあり良い。ただし非公式で確認日が 2026-07-05、通常は最新の文書を見に行かない作り。公式を優先した |
-| [aws-samples/sample-claude-code-plugins-for-startups](https://github.com/aws-samples/sample-claude-code-plugins-for-startups)（MIT-0） | CIDR やエンドポイントの一覧はあるが、公式の評価スキルと重なる |
-| [nitinjain999/platform-skills](https://github.com/nitinjain999/platform-skills)（Apache-2.0） | Kubernetes と GitOps が中心。TLS ポリシーの例が一世代前 |
-| [mukul975/Anthropic-Cybersecurity-Skills](https://github.com/mukul975/Anthropic-Cybersecurity-Skills)（Apache-2.0）・[kaandgnsh/Claude-Blue](https://github.com/kaandgnsh/Claude-Blue)（MIT） | AD が攻撃・検知・点検に細かく分かれ、設計の見直しには1本で済む方を選んだ |
-| [cloudthinker-ai/CloudSkills](https://github.com/cloudthinker-ai/CloudSkills) の `dns-cutover-runbook`・[ericrisco/rsc-harness](https://github.com/ericrisco/rsc-harness) の `domains-dns`（MIT） | レコードや NS の切り替えはあるが、切り替え手順の中に DNSSEC を外す段が無い（後者は別冊に注意が1文ある）。アカウントをまたぐ Route 53 の移行も扱わない。前者はライセンスの記載が見つからない |
-| [affaan-m/ECC](https://github.com/affaan-m/ECC)・[anthropics/knowledge-work-plugins](https://github.com/anthropics/knowledge-work-plugins) の設計判断スキル | 英語で、日本語のひな形と検査がある `adr-writer` を選んだ |
+| 記事ごと・分野ごとのスキル | 発火しないと効かず、記事が増えるたびに書き足す。説明の予算も使う |
+| 頼むと蔵書を探すスキル | 頼むことを思い出せない |
+| feedback-rules のルール | 人が指摘した回数で強さが決まる仕組み。読んだだけの記事を入れると、その意味が崩れる |
+| `.claude/rules/` の `paths` | 触ったファイルで決まる。依頼文や報告のような、ファイルから始まらない作業に効かない |
+| 全文検索やベクトル検索 | 100件ほどなら題名の一覧で足りる |
 
-### 自作を残した理由
+### 先行する OSS
 
-- **infra-check** — 次を通して扱うものは、読んだスキルの本文に見つからなかった。閉域の ECS に要るエンドポイントの組と S3 への送信許可を合わせて見ること、
-  IaC で TLS ポリシーを省略すると古い既定値になること、Route 53 への移行で DS を外す・待つ・替える・戻すまでの順序と、「無い」という応答のキャッシュ。
-  AD・監視・全体評価の項目は消し、14項目だけにした。`cutover-plan` は当日の計画書の型なので、DNS の順序をその中身として渡す
-- **gate-summary の「いちばん効く判断」** — 承認の質を扱う [shimo4228/human-gate](https://github.com/shimo4228/human-gate) は作者が 2026-08-02 に引退させ、
-  [dmgrok/claude-cognitive-surrender](https://github.com/dmgrok/claude-cognitive-surrender) は承認の速さを測る実験用の CLI で、設定ファイルにフックを入れる。
-  要約に採らなかった案を並べるものは見つからなかった。足すのは1行
-- **verify-fresh の「誰が何に困るか」** — [Pablo-aps/prove-it](https://github.com/Pablo-aps/prove-it)（Apache-2.0）は反証の手順が優れるが、
-  コードと運用向けの英語で、別の文脈の検証役には分けない。[obra/superpowers](https://github.com/obra/superpowers) の
-  `verification-before-completion` は本人による確認、[danpeg/bug-hunt](https://github.com/danpeg/bug-hunt) はコードのバグ探し。
-  日本語の成果物を、経緯を知らない役に全件報告させる形は残し、項目を1つ足した
+本文を読んだだけで、動かしていない。題名だけを渡して知らせさせる、日本語で使える小さなものは見つからなかった。
 
-**入れ方**: `aws-core` と `docs-tools` はスキルの説明の合計がそれぞれ1万字を超える（実測で約1.4万字と約1.3万字）ので、
-プラグインごとではなく要るスキルだけのコピーを案内する。`aws-core` は MCP サーバーとフックも入れるため、その点でもコピーが軽い。
-OSS のファイルはこのリポジトリに写していない。
-
-## 記事ごとの行き先
-
-| 記事 | 行き先 |
+| OSS | 見送った理由 |
 |---|---|
-| [ECRとS3からのイメージプル仕組み](https://qiita.com/har1101/items/a6e5f0d2039bd0932511)・[ECSのサービス間を繋ぐ6つの繋ぎ方](https://qiita.com/sh_fukatsu/items/524a76ad04930e774829) | infra-check N1・N2 |
-| [外部接続リスク分類](https://qiita.com/Figure_Skate_IT/items/f917292498925c99fe8b) | infra-check N4・N5（N5 は記事だけが根拠） |
-| [なぜDNSは難しいと言われるのか？](https://x.com/tss_ontap_o/status/2016304836086784155) | infra-check D1〜D6（順序と日数は公式文書が主） |
-| [ポスト量子暗号入門](https://speakerdeck.com/yama3133/ima-nusun-de-atode-toku-ni-sonaeru-aws-no-posuto-ryoushi-angou-nyuumon)・[耐量子暗号移行](https://speakerdeck.com/sato4mi/ima-kara-hajimeru-aws-kankyou-no-angou-ikou-posuto-ryoushi-jidai-ni-sonaeru) | infra-check S1・S2 |
-| [AWS Summit A107-1](https://pages.awscloud.com/rs/112-TZM-766/images/AWS-Summit-Japan-2026_A107_1.pdf)（ランサムウェア） | infra-check S3、残りは `aws-well-architected-review` |
-| [AWS VPC設計の基本と実践](https://note.com/ren_webstep/n/ne044ab966f7f)・[AWSキー漏洩によるアカウント制限](https://speakerdeck.com/morizo_1984/aws-ni-tomerareru-kakugo-shi-temasu-ka) | `aws-well-architected-review` |
-| [Active Directory の保護](https://speakerdeck.com/eurekaberry/active-directory-nobao-hu) | `defensive-ad-hardening` |
-| [監視のベストプラクティス](https://ops-today.com/topics-174/) | `observability-design` |
-| [要件定義のコツ](https://dev.classmethod.jp/articles/requirements-definition-tips-with-examples/) | `nfr-writer` と、design-docs の「現行踏襲を書かない」「仮定で進めるものに期限」 |
-| [AIに設計を書かせるだけで、理解負債と実装漏れが激減した話](https://zenn.dev/peoplex_blog/articles/58d1235f59f88a) | `adr-writer` と、design-docs の「設計判断と理由」。checker は理由の抜けだけを見る |
-| [AI-DLC で認知的降伏に抗うチームづくり](https://speakerdeck.com/yuukiyo/building-teams-that-resist-cognitive-surrender-in-ai-dlc) | gate-summary の「いちばん効く判断」 |
-| [仕様書に書けない品質をどう扱うか](https://share.google/CoYR0Bb0oyyIhXI5E)・[AI開発で認知負荷を下げるささやかな工夫](https://zenn.dev/choimake/articles/ai-dev-cognitive-load-tips) | verify-fresh の「誰が・いつ・何に困るか」。全件を出す決まりは変えない |
+| [breferrari/obsidian-mind](https://github.com/breferrari/obsidian-mind)（MIT） | 開始時にファイルの一覧を渡す点は同じ。ただし専用の構成の Vault 一式で、いまある置き場には足せない |
+| [khou/gardenkit](https://github.com/khou/gardenkit) | 開始時に索引を渡すが、専用の Vault と、整理するエージェントの運用が前提 |
+| [SirCharan/continuum](https://github.com/SirCharan/continuum) | 依頼のたびに語を照合する。英数字だけを語とみなすので日本語に当たらず、測定2の弱点も同じ |
+| [yoloshii/ClawMem](https://github.com/yoloshii/ClawMem)・[m3talux/superbrain](https://github.com/m3talux/superbrain) | 会話の記録までする記憶の基盤。Bun や Node と検索用のデータが要る |
+| [tobi/qmd](https://github.com/tobi/qmd)（MIT） | 日本語も引ける良い検索。自分から知らせる仕組みではない。件数が増えたら候補 |
 
-## 取り込まなかったもの
+AWS の全体評価・Active Directory・ADR・非機能要件・監視設計は、30ほどのリポジトリの本文を読み比べて選んだものを、
+ルート README の「このリポジトリが持たないもの」に載せた。測定1のとおり無くても困らない場面が多いので、必要になってから入れる。
 
-| 記事 | 理由 |
-|---|---|
-| [nihongo](https://github.com/AnIT012/nihongo)・[目が滑る文を直す](https://x.com/koder_dev/status/2132053667423605107) | 直した前後で数値や否定が変わったかまで検査する nihongo（MIT）があるので、README の「持たないもの」から案内する |
-| [コードレビュー支援ツールの運用設計](https://tech.cygames.co.jp/archives/11637/)・[BUGMAP](https://developers.cyberagent.co.jp/blog/archives/63983/)・[AI4役の業務アプリ](https://powerdaaps.hatenablog.com/entry/2026/07/26/204536)・[暗黙知とLLM](https://dev.classmethod.jp/articles/why-tacit-knowledge-cannot-be-documented/) | 評価済み（[10-03](2026-10-03-tsundoku-claude-code-16-items-adoption.md)・[10-06](2026-10-06-tsundoku-agent-14-items-adoption.md)）。結論は変わらない |
-| [DynamoDBのベクトル検索](https://zenn.dev/tosuri13/articles/567f25a4f3e9b5)・AgentCore と Bedrock の記事 | DynamoDB の注意は AWS 公式の `amazon-dynamodb` にもっと詳しくある。AgentCore は AWS 公式の `aws-agents` が扱い、変化も速い |
-| [CDK社内ライブラリ](https://speakerdeck.com/gotok365/aws-summit-japan-2026)・[閉域のオンプレADをGitHub Actionsで操作する](https://techblog.zozo.com/entry/new-employee-account-automation)・[LINEヤフーAIOps](https://speakerdeck.com/lycorptech_jp/20260319a) | 事例としては良いが、毎回の設計で照合する項目にならない |
-| [資料のストーリーライン](https://note.com/yusuke_motoyama/n/n512eaf54cbb9) | 読めたのは途中まで。スライドの構成はこのリポジトリの設計書スキルの範囲外 |
-| Copilot の使い方、AI らしい HTML・スライドの直し方 | Claude Code の設計・レビューの場面で効かない。見た目は公式の `frontend-design` がある |
-| 会員限定・画像だけで本文を読めなかった記事 | 中身を確かめられない |
+## 疑ってみた点
 
-## 確認できなかったこと
+- **これも YAGNI ではないか** — 語を照合する版は Python で作ったが、測定で外れたので捨てた。残りは約40行の bash 1本とテストだけ。
+  フォルダだけなら `ls` でも近いことができるが、一覧ページから読む場面（記事の置き場に手が届かない PC）があるので形にした
+- **知らせがうるさくならないか** — 要らない40件では0件だった。うるさければ `/plugin` で切れる
+- **要約が古い・間違っている記事に引きずられないか** — 本文を読んでから使い、古ければそう伝えるように書いた。守られるかは測っていない
 
-- infra-check の項目が、実際の AWS 環境で正しく当たるか（実環境では試していない）
-- スキルが狙いどおりに発火するか。発火ケースは [`triggers.md`](../evals/triggers.md) に足したが、書いた環境で
-  `claude plugin eval` を動かせず未実施
-- 案内した OSS のスキルを実際に動かしたときの出来。本文を読んだだけで、入れても動かしてもいない
+## 確かめていないこと
+
+- Sonnet・Haiku で同じように知らせるか
+- 長い会話の途中でも知らせ続けるか
+- 記事を知らされて、仕事の出来が良くなるか。確かめたのは「効く場面で出てくる」ところまで
+- 会社のネットワークから一覧ページを取れるか
+- 紹介した OSS を実際に動かしたときの出来

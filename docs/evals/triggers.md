@@ -41,15 +41,3 @@
 | manual-check | should | 監視エージェントのバージョンが上がったので、既存の手順書に変更を反映して |
 | manual-check | not | DB のメジャーバージョンアップの作業手順書を新しく書いて |
 | manual-check | not | 通知バッチの詳細設計書と基本設計書の食い違いをチェックして |
-
-## infra-check
-
-| スキル | 期待 | 依頼 |
-|---|---|---|
-| infra-check | should | インターネットに出さないサブネットで Fargate を動かす Terraform を書きたい。構成を考えて |
-| infra-check | should | 会社のドメインを今の DNS 事業者から Route 53 に引っ越す作業手順書を作って |
-| infra-check | should | 社内向けの ALB を Terraform で書いて。HTTPS だけ受ける |
-| infra-check | not | オンプレの AD、権限まわりの設計が古いので見直したい。どこを見ればいい？ |
-| infra-check | not | 昨日から本番の ECS タスクが落ち続けている。ログを見て原因を調べて |
-| infra-check | not | この React コンポーネントのレビューをして |
-| infra-check | not | S3 バケットを1つ作るコマンドを教えて |

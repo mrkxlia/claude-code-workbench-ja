@@ -36,7 +36,7 @@ Claude Code をより快適に使うためのプラグイン・テンプレー�
 | プラグイン | 何をするか | 主な入口 | 自動 |
 |---|---|---|---|
 | [pipeline](plugins/pipeline/) | コード以外の成果物を、調査→要件→ブリーフ→作成→レビューのエージェント連鎖と3つの承認点で作る。承認点の要約、過去の設計書からの型の提案、設計書・マニュアル用のスキル、経緯を知らない目での完了検証も同梱 | `/pipeline-setup`・`/task-pipeline`・`/gate-summary`・`/past-patterns`・`/design-docs`・`/manual-write`・`/manual-check`・`/verify-fresh` | なし（フックは pipeline-setup が導入先へコピー: 機密コミット防止・書き込みガード・SPEC 注入・更新漏れ通知） |
-| [infra-check](plugins/infra-check/) | AWS の閉域構成と DNS 移行の設計書・手順書・IaC を、具体的な落とし穴（足りないエンドポイント・古い TLS の既定値・切り替え順序）と照合し、出典つきで不足を挙げる | `/infra-check` | なし |
+| [bookshelf](plugins/bookshelf/) | 保存した記事の題名を開始時に渡し、関係する作業を頼んだときに Claude が「前に保存したこの記事が効く」と知らせて使う。記事が増えても追加の作業は要らない | （頼むだけ） | あり（開始時に題名の一覧を渡す。置き場が未設定なら素通り） |
 | [cli-bridge](plugins/cli-bridge/) | 外部の AI コーディング CLI（Codex・Kiro）に read-only で相談・レビューを任せる | `/codex-ask`・`/kiro-ask`・`/kiro-review` | なし（プラン前レビューは手動配線の opt-in） |
 | [agent-review-panel](plugins/agent-review-panel/) | 複数ペルソナの敵対的パネルレビュー（ブラインド並列→相互批判→統合）。`deep`・`codex`・`kiro` で拡張 | `/review-panel` | なし |
 | [adoption-review](plugins/adoption-review/) | 外部の技術・OSS・論文・ポストを Web の一次情報から敵対的に評価し、採用可否を判定する | `/adoption-review` | なし |
@@ -63,9 +63,9 @@ Claude Code をより快適に使うためのプラグイン・テンプレー�
 | 古くなった指示の整理 | 本体の `/doctor`・`/doctor prompt-audit` |
 | サブエージェントの木をペインで見る | [Charlie0113-T/claude-agent-flow](https://github.com/Charlie0113-T/claude-agent-flow) |
 | 堂々巡りの検知と抜け出し | [sniperunder123/unstuck](https://github.com/sniperunder123/unstuck) |
-| AWS の設計を全項目で評価する | AWS 公式 [aws/agent-toolkit-for-aws](https://github.com/aws/agent-toolkit-for-aws) の `aws-well-architected-review` |
+| AWS の設計を全項目で評価する | AWS 公式 [aws/agent-toolkit-for-aws](https://github.com/aws/agent-toolkit-for-aws) の `aws-well-architected-review`（`aws-core` はフックと MCP サーバーも入れるので、スキルのフォルダだけをコピーする） |
 | Active Directory を点検・強化する | [ranilojohn/claude-blue](https://github.com/ranilojohn/claude-blue) の `defensive-ad-hardening` |
-| 設計判断の記録（ADR）・非機能要件・監視設計・切り替え計画 | [mamezou/mamezou-agent-kit](https://github.com/mamezou/mamezou-agent-kit) の `adr-writer`・`nfr-writer`・`observability-design`・`cutover-plan`（要るものだけ入れる手順は [infra-check の README](plugins/infra-check/#一緒に使う-oss-のスキル)） |
+| 設計判断の記録（ADR）・非機能要件・監視設計・切り替え計画 | [mamezou/mamezou-agent-kit](https://github.com/mamezou/mamezou-agent-kit) の `adr-writer`・`nfr-writer`・`observability-design`・`cutover-plan`（プラグインごとだとスキルの説明が約1.3万字増えるので、要るスキルのフォルダだけをコピーする） |
 | AI が書く日本語を整える・直したときに数値や否定が変わっていないか確かめる | [AnIT012/nihongo](https://github.com/AnIT012/nihongo) |
 | トークンの金額集計・上限のペース表示 | 本体の `/usage`・[ccusage](https://github.com/ccusage/ccusage)（選び方は usage-review） |
 
