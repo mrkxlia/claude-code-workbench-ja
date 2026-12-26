@@ -11,11 +11,6 @@
       "category": "workflow"
     },
     {
-      "name": "bookshelf",
-      "source": "./plugins/bookshelf",
-      "category": "workflow"
-    },
-    {
       "name": "agent-review-panel",
       "source": "./plugins/agent-review-panel",
       "category": "workflow"

@@ -122,6 +122,5 @@ argument-hint: "[フェーズ] [対象]"
 | `task-pipeline` | 設計書一式を作るときの入れ物。本スキルは章立てを供給する（連結モード） |
 | 質問で詰める（[`asking.md`](../task-pipeline/references/asking.md)） | `【要確認】` が多いときに、writer 起動前にラウンドごとに詰める |
 | `design-doc-checker` | フェーズ間矛盾・用語ゆれ・コード乖離・テンプレ逸脱の検査（read-only） |
-| `adr-writer`（[mamezou-agent-kit](https://github.com/mamezou/mamezou-agent-kit) の `docs-tools`） | 設計判断の記録。使えるときは、案の比較・見直し条件までの記録をこれで書き、基本設計書の「設計判断と理由」からリンクする。無ければ表に採らなかった案まで書く |
 | `final-reviewer` | 要件・ブリーフとの照合。checker とは検査対象が違うので置き換えない |
 | superpowers（`obra/superpowers`） | 設計書の内容をコードにするとき。本スキルはコードを書かない |
