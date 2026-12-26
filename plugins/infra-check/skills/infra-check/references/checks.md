@@ -1,22 +1,16 @@
-# ネットワークと DNS の照合項目
+# 照合項目
 
 確認日: 2026-12-26。「公式」は公式文書で確かめたもの、「記事」は記事だけが根拠のもの。
 
 ## 目次
 
-- ネットワーク: N1〜N8
+- 閉域とエンドポイント: N1〜N5
+- 既定値と、あとから戻せない設定: S1〜S3
 - DNS の移行: D1〜D6
 
-## ネットワーク
+## 閉域とエンドポイント
 
-### N1 CIDR が、つなぐ相手と重ならない
-
-- **見る**: VPC の CIDR と、いま・今後つなぐ VPC、拠点、オンプレミスの CIDR の一覧があるか
-- **困ること**: 作った後にブロックの大きさは変えられず、最初のブロックは外せない（別のブロックの追加はできる）。重なるとピアリングや Transit Gateway でつなげない
-- **直し方**: 割り当て表を設計書に載せる。もう重なっているなら、CIDR の重複を許す PrivateLink か VPC Lattice を検討する
-- **出典**: 公式 [VPC CIDR blocks](https://docs.aws.amazon.com/vpc/latest/userguide/vpc-cidr-blocks.html)／記事 [AWS VPC設計の基本と実践](https://note.com/ren_webstep/n/ne044ab966f7f)・[ECSのサービス間を繋ぐ6つの繋ぎ方の実測実験](https://qiita.com/sh_fukatsu/items/524a76ad04930e774829)
-
-### N2 インターネットに出ない ECS に、必要なエンドポイントが揃っている
+### N1 インターネットに出ない ECS に、必要なエンドポイントが揃っている
 
 - **見る**: NAT も IGW も無いサブネットで ECS を動かすとき、次が全部あるか
   - Fargate（1.4.0 以降）: `ecr.api`・`ecr.dkr`・S3（ゲートウェイ型）。`awslogs` を使うなら `logs`
@@ -26,44 +20,54 @@
 - **補足**: マネージドインスタンスでも `ecs` 系の3つが要ったという報告がある（記事）。シークレットや SSM を使うなら、そのエンドポイントも足す
 - **出典**: 公式 [ECR の VPC エンドポイント](https://docs.aws.amazon.com/AmazonECR/latest/userguide/vpc-endpoints.html)・[ECS の VPC エンドポイント](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/vpc-endpoints.html)／記事 [6つの繋ぎ方の実測実験](https://qiita.com/sh_fukatsu/items/524a76ad04930e774829)
 
-### N3 送信を絞ったセキュリティグループが、S3 への 443 を許している
+### N2 送信を絞ったセキュリティグループが、S3 への 443 を許している
 
 - **見る**: タスクやインスタンスの送信ルールを絞っているとき、S3 のマネージドプレフィックスリスト宛ての 443 があるか。NACL を絞っているなら S3 の IP 範囲も許しているか（NACL はプレフィックスリストを参照できない）
 - **困ること**: ECR のイメージの中身は S3 から落ちてくる。エンドポイントを揃えても `CannotPullContainerError`（S3 の IP への i/o timeout）で起動しない
 - **出典**: 公式 [S3 のゲートウェイエンドポイント](https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-s3.html)／記事 [ECRとS3からのイメージプル仕組みとVPCエンドポイント](https://qiita.com/har1101/items/a6e5f0d2039bd0932511)
 
-### N4 VPC の外からゲートウェイ型エンドポイントを使う前提になっていない
+### N3 VPC の外からゲートウェイ型エンドポイントを使う前提になっていない
 
 - **見る**: オンプレミス・別の VPC・Transit Gateway の先から、S3 や DynamoDB へ閉域で届かせる設計がゲートウェイ型になっていないか
 - **困ること**: ゲートウェイ型は作った VPC の中からしか使えず、届かない
 - **直し方**: その経路だけインターフェース型にする（有料）
 - **出典**: 公式 [S3](https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-s3.html)・[DynamoDB](https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-ddb.html)
 
-### N5 「エンドポイントを置いた」を「外から使えない」と書いていない
+### N4 「エンドポイントを置いた」を「外から使えない」と書いていない
 
 - **見る**: S3・DynamoDB などを閉域と呼ぶとき、アクセスを絞るポリシーがあるか
 - **困ること**: エンドポイントは内側からの私道を作るだけで、外からの入口は閉じない。鍵が漏れれば外から読める
 - **直し方**: `aws:SourceVpce` や `aws:SourceVpc` の条件で経路を絞る。エンドポイントポリシーも既定の全許可から絞る。Deny で絞ると、コンソールやほかのサービスからの操作も止まるので、運用の経路を先に決めて検証環境で試す
 - **出典**: 公式 [DynamoDB のゲートウェイエンドポイント](https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-ddb.html)／記事 [AWSネットワーク関連サービスの外部接続リスク分類](https://qiita.com/Figure_Skate_IT/items/f917292498925c99fe8b)
 
-### N6 VPC の図に出てこない「外への口」を挙げている
+### N5 VPC の図に出てこない「外への口」を挙げている
 
 - **見る**: VPC の外で動く CodeBuild・Lambda・SageMaker、ダッシュボードの共有リンクや公開設定（CloudWatch・OpenSearch・QuickSight・Grafana）、パブリックに置いた RDS が、外部接続の一覧に入っているか
 - **困ること**: 「VPC は閉じている」で審査を通しても、データの出口や閲覧の入口が別に残る
 - **出典**: 記事 [外部接続リスク分類](https://qiita.com/Figure_Skate_IT/items/f917292498925c99fe8b)
 
-### N7 インターフェース型エンドポイントの費用を、AZ × サービスの数で見積もっている 【変わる】
+## 既定値と、あとから戻せない設定
 
-- **見る**: 台数・AZ 数・使わない時間の課金が見積もりにあるか。S3 と DynamoDB は無料のゲートウェイ型で足りないか
-- **困ること**: 使っていなくても AZ ごとに時間課金される。環境を増やすたびに同じ額が積み上がる
-- **確かめ方**: 単価はそのつど AWS PrivateLink の料金ページで見る。環境が多いなら共有 VPC への集約と比べる
-- **出典**: 記事 [6つの繋ぎ方の実測実験](https://qiita.com/sh_fukatsu/items/524a76ad04930e774829)
+### S1 ALB・NLB の TLS ポリシーを IaC に明記している 【変わる】
 
-### N8 サービス間のつなぎ方に、選んだ理由がある
+- **見る**: HTTPS リスナーに `SslPolicy`（Terraform は `ssl_policy`、CDK は `sslPolicy`）の指定があるか
+- **困ること**: コンソールで作ると新しいポリシーが選ばれるが、CLI・CloudFormation・CDK で省略すると `ELBSecurityPolicy-2016-08` になり、TLS 1.0 と 1.1 も受け付け、TLS 1.3 は使えない。画面で作った検証環境と IaC の本番で差が出る
+- **直し方**: 公式の推奨（確認日時点で `ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09`）を明記する。古い端末がつなぐなら、先に接続元の TLS を調べる
+- **出典**: 公式 [ALB](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html)・[NLB](https://docs.aws.amazon.com/elasticloadbalancing/latest/network/describe-ssl-policies.html) のセキュリティポリシー
 
-- **見る**: ピアリング・Transit Gateway・PrivateLink・VPC Lattice・Service Connect のどれかを選んだ理由が、CIDR の重複・片方向でよいか・遅延・費用で書かれているか
-- **参考**: ある実測では、接続を使い回す条件の中央値は同一 VPC とピアリングが約 0.1ms 以下、Transit Gateway が約 0.3ms、Service Connect と PrivateLink が約 0.5ms、VPC Lattice が約 1.3ms だった。同時接続を増やすと順位が変わったので、遅延が要件なら自分の条件で測る
-- **出典**: 記事 [6つの繋ぎ方の実測実験](https://qiita.com/sh_fukatsu/items/524a76ad04930e774829)
+### S2 長く秘密にするデータの通信で、耐量子暗号への移行を考えている
+
+- **見る**: 10年単位で秘密を守るデータがあるか。あるなら、TLS を終わらせている場所の棚卸しと優先順位があるか
+- **困ること**: いま盗んで保存し、将来の計算機で解く攻撃には、後からの対策が効かない。耐量子の鍵交換は TLS 1.3 でしか使えない
+- **直し方**: 棚卸し → 優先順位 → AWS 側のポリシー変更の順に進める。途中の古いファイアウォールや DPI が大きくなった ClientHello を落とすことがあるので、拠点からの疎通を試す。秘密にする期間が短いなら「対応しない」と理由を書けばよい
+- **出典**: 公式 [ALB のセキュリティポリシー](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html)／記事 [AWSのポスト量子暗号入門](https://speakerdeck.com/yama3133/ima-nusun-de-atode-toku-ni-sonaeru-aws-no-posuto-ryoushi-angou-nyuumon)・[今から始めるAWS環境の耐量子暗号移行](https://speakerdeck.com/sato4mi/ima-kara-hajimeru-aws-kankyou-no-angou-ikou-posuto-ryoushi-jidai-ni-sonaeru)
+
+### S3 Vault Lock のモードと保持期間を、戻せないことを踏まえて決めている
+
+- **見る**: ガバナンスとコンプライアンスのどちらか、猶予日数、最短・最長の保持日数、既存のバックアップ計画の保持日数がその範囲に入っているか
+- **困ること**: コンプライアンスモードは猶予（3日以上）を過ぎると、root も AWS も外せない。範囲外の保持日数のジョブは失敗する。無期限で保存したものは費用がずっと続く
+- **直し方**: まずガバナンスか、長い猶予で試す。確定する日と、確定してよいと判断する人を設計書に書く
+- **出典**: 公式 [AWS Backup Vault Lock](https://docs.aws.amazon.com/aws-backup/latest/devguide/vault-lock.html)
 
 ## DNS の移行
 

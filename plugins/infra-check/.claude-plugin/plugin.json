@@ -1,7 +1,7 @@
 {
   "name": "infra-check",
   "version": "0.1.0",
-  "description": "AWS・DNS・Active Directory の設計書・手順書・IaC を、見落としやすい点の一覧と照合するスキル（infra-check）。既定値の古さ・閉域の経路・切り替えの順序・復旧できるか・通知が人に届くかを、書く前には設計の条件として、書いた後には不足の指摘として出す。項目ごとに公式文書と元の記事の出典を持ち、AWS 環境は変更しない。全体を網羅する評価は AWS 公式の aws-well-architected-review に任せる。",
+  "description": "AWS の閉域構成と DNS 移行の設計書・手順書・IaC を、具体的な落とし穴と照合するスキル（infra-check）。閉域の ECS に足りない VPC エンドポイント、IaC で省略すると古くなる TLS の既定値、解除できない Vault Lock、NS・TTL・DNSSEC の切り替え順序を、書く前には設計の条件として、書いた後には不足の指摘として出す。項目ごとに出典を持ち、AWS 環境は変更しない。AWS 全体の評価・Active Directory・監視設計は持たず、公式や OSS のスキルを案内する。",
   "author": {
     "name": "mrkxlia",
     "url": "https://github.com/mrkxlia"
@@ -13,7 +13,7 @@
     "aws",
     "infrastructure",
     "dns",
-    "active-directory",
+    "vpc-endpoint",
     "design-review",
     "japanese"
   ]
