@@ -48,3 +48,4 @@
 | [2026-12-16-aidlc-gate-hook-removal](decisions/2026-12-16-aidlc-gate-hook-removal.md) | AI-DLC の承認点に要約を促すフックを外し、AI-DLC のルールで足す形にした |
 | [2026-12-19-consistency-yagni](decisions/2026-12-19-consistency-yagni.md) | 全体の整合チェックと YAGNI での削除（古い監査表・移行案内・数の写し） |
 | [2027-01-02-presentation-flow](decisions/2027-01-02-presentation-flow.md) | pipeline に、人に見せる資料（スライド・説明資料）を作る流れを足した決定と、動かした結果 |
+| [2027-01-02-slide-sketch](decisions/2027-01-02-slide-sketch.md) | スライドを作る前に全部の枚の下描きを見せる決定と、図の選び方・想定質問など |
