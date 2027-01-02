@@ -39,6 +39,9 @@ Claude Code のサブエージェント・スキル・フックを組み合わ�
 - 反対する役・漏れを探す役・出典や数字を確かめる役は、[cli-bridge](../cli-bridge/) の `codex-ask` があれば Codex が受け持つ
   （**資料の中身が Codex に送られる**。送りたくなければ CLAUDE.md に「資料を外部へ送らない」と書く）。無くても最後まで進み、「別のモデルでは見ていない」と表示する
 - 同じ重い指摘が2回続くか、段階ごとの回数の上限に届いたら、完成と言わずに残った指摘を見せて止まる
+- 話の流れを見てから言いたいことが変わったら、前の版を残し、変わった項目に関わる枚だけを直す（見る回数は、戻りが無いときの数）
+- アーキテクチャ図などは draw.io で作り、元の `.drawio` を残して PNG を貼る。draw.io 公式の [`drawio` プラグイン](https://github.com/jgraph/drawio-mcp)
+  （AGPL-3.0。同梱していない）と draw.io のデスクトップ版を使う。無ければ図の場所を空けて進み、仕上げの画面で知らせる
 - 段階・立場・止まる場所の決まりは [`presentation.md`](skills/task-pipeline/references/presentation.md)
 
 > **コードの機能開発は [AI-DLC](https://github.com/awslabs/aidlc-workflows) か [obra/superpowers](https://github.com/obra/superpowers) を使ってください**
