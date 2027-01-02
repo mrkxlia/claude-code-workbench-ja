@@ -338,7 +338,7 @@ GitHub [spec-kit](https://github.com/github/spec-kit)・Kiro・cc-sdd などは 
 | [質問に詰まったら分ける](https://tech.algomatic.jp/entry/2026/08/31/185832) | Algomatic | `asking.md` |
 | [資料のストーリーライン](https://note.com/yusuke_motoyama/n/n512eaf54cbb9) | yusuke_motoyama | `presentation.md`・`asking.md` |
 | [説明の型](https://x.com/fujikururi/status/2138808550512320698) | @fujikururi | `storyline` |
-| [AI で資料を作る記事](https://x.com/uchita_success/status/2138942834027982963) | @uchita_success | `slide-look.md`・`stances.md`・`presentation.md`・`gate-summary` |
+| [AI で資料を作る記事](https://x.com/uchita_success/status/2138942834027982963) | @uchita_success | `slide-look.md`・`stances.md`・`presentation.md`・`gate-summary`・`research.md` |
 | [スライド作りのプロンプトの記事](https://x.com/uchita_success/status/2138255043925327944) | @uchita_success | `storyline`・`presentation.md`・`gate-summary` |
 | [Claude っぽいスライドを避ける](https://qiita.com/nuco_d/items/b279477cbcdbe5921abd) | nuco_d | `presentation.md`・`slide-look.md` |
 | [学術情報デザインの本](https://web.cshe.nagoya-u.ac.jp/publication/handbook/img/design_fundation.pdf) | 名古屋大学 | `slide-look.md` |
