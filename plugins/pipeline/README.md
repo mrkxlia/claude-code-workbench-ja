@@ -46,7 +46,30 @@ Claude Code のサブエージェント・スキル・フックを組み合わ�
   `.pptx` で出す。変えるときはその行を直すか「テンプレートを変えて」と頼む（プロジェクトの外のファイルなので、Claude Code が読み書きの許可を求めることがある）
 - アーキテクチャ図などは draw.io で作り、元の `.drawio` を残して PNG を貼る。draw.io 公式の [`drawio` プラグイン](https://github.com/jgraph/drawio-mcp)
   （AGPL-3.0。同梱していない）と draw.io のデスクトップ版を使う。無ければ図の場所を空けて進み、仕上げの画面で知らせる
+- 仕上げの前に、中身の無い言葉（適切に・様々な など）を直す。数字や言い切りの強さが変わっていないかをスクリプトで確かめ、前と後の違いに色を付けた HTML を残す。
+  [`nihongo`](https://github.com/AnIT012/nihongo)（MIT。同梱していない）が入っていれば、それで直す
+- 画面で頼んだ直しは `~/.claude/task-pipeline-fixes.md`（プロジェクトの外）にたまり、次の最初の案に使う。消したい行は手で消せる
+- AWS の [Spec-Driven Presentation Maker](https://github.com/aws-samples/sample-spec-driven-presentation-maker)（MIT-0。同梱していない）がつながっていれば、PowerPoint を作る候補にする
 - 段階・立場・止まる場所の決まりは [`presentation.md`](skills/task-pipeline/references/presentation.md)。スライドの文字・色・グラフの決まりは [`slide-look.md`](skills/task-pipeline/references/slide-look.md)
+
+### 調査（決めるため・知るため）
+
+「どのツールにするか決めたいので調べて比べて」のように頼むと、調査用の4段で進みます。
+
+```
+1 問いを絞る → 2 広く探す → 3 元の情報で確かめる → 4 結論（予想／分かったこと／だから）
+```
+
+| 調査 | あなたが見る回数 |
+|---|---|
+| 何かを決める | 2回（1と4） |
+| 知りたいだけ | 1回（4） |
+| 答えが1つに決まる質問 | この流れを使わず、すぐ答える |
+
+- 始める前に、予想と「何が見つかれば予想がひっくり返るか」を書く。結論には、資料どうしの食い違いと、分からなかったことも出す
+- 候補を選ぶ調査では、候補ごとに「採用・見送り・保留」を選べる
+- [`japanese-tech-writing`](https://gist.github.com/k16shikano/fd287c3133457c4fd8f5601d34aa817d)（同梱していない）が入っていれば、報告書の文を直すときに使う
+- 見る回数などの決まりは [`research.md`](skills/task-pipeline/references/research.md)
 
 > **コードの機能開発は [AI-DLC](https://github.com/awslabs/aidlc-workflows) か [obra/superpowers](https://github.com/obra/superpowers) を使ってください**
 > （計画・テスト・サブエージェント駆動の実装・レビューまで保守された形で持っているため）。pipeline はそれらが扱わない
@@ -74,7 +97,7 @@ Claude Code のサブエージェント・スキル・フックを組み合わ�
 
 | スキル | 使いどころ |
 |---|---|
-| `/task-pipeline <依頼>` | 成果物を5工程で作る。スライドや説明資料は専用の段階で作る（入口） |
+| `/task-pipeline <依頼>` | 成果物を5工程で作る。スライドや説明資料、調査は専用の段階で進める（入口） |
 | `/storyline [資料の説明]` | スライドや説明資料の話の流れ（1枚1主張と根拠）だけを、読む人が知りたい順に作る |
 | `/design-docs [フェーズ] [対象]` | 要件定義・基本設計・詳細設計・DB設計・図表を、フェーズごとに固定した章立てで書く |
 | `/manual-write [作りたいマニュアル]` | 業務マニュアル・手順書・runbook・操作マニュアル・チェックリストを、種類と形式を決めて出典つきの原則で書く |
@@ -137,7 +160,7 @@ pipeline/
 ├── .claude-plugin/plugin.json
 ├── agents/                                  # 上の「専門エージェント」の9種
 ├── skills/
-│   ├── task-pipeline/{SKILL.md,references/} # オーケストレーター（5工程）。質問の手順は asking.md、人に見せる資料は presentation.md と stances.md
+│   ├── task-pipeline/{SKILL.md,references/,scripts/} # オーケストレーター（5工程）。人に見せる資料は presentation.md、調査は research.md、文の直しは wording.md と wording_diff.py
 │   ├── storyline/SKILL.md                   # 話の流れを作る
 │   ├── gate-summary/SKILL.md                # 承認点の要約と選択肢
 │   ├── past-patterns/SKILL.md               # 過去の設計書から型を提案・索引の更新
@@ -154,6 +177,7 @@ pipeline/
 │   ├── guard-builder-paths.{sh,ps1}         # ビルダーの担当外パスへの書き込みを exit 2 で拒否（frontmatter から）
 │   ├── inject-spec-summary.{sh,ps1}         # SPEC.md の [確定] 要件の目次を SessionStart/SubagentStart で注入
 │   └── spec-sync-reminder.{sh,ps1}          # SPEC.md の未同期を知らせる通知
+├── tests/                                   # wording_diff.py のテスト
 └── setup/settings.json                      # フック配線のサンプル
 ```
 

@@ -30,6 +30,9 @@
 | task-pipeline | should | 新サービスの運用手順書を、調査から最終レビューまで工程を踏んで作って |
 | task-pipeline | should | 備品の貸し出しをアプリに変える件、来週の会議で部長に許可をもらうためのスライドを作って |
 | task-pipeline | should | 入館証の申請のしかたが4月から変わるので、他部署の人に協力をお願いする説明資料を作って |
+| task-pipeline | should | 社内の予約の仕組みを、市販の物にするか自作するか決めたい。両方を調べて、どちらがいいか根拠つきで教えて |
+| task-pipeline | should | 生成 AI の議事録ツールが今どうなっているのか、広く調べてまとめて |
+| task-pipeline | not | Python の最新の安定版はいくつ？ |
 | task-pipeline | not | README の誤字を1つ直して |
 | task-pipeline | not | ユーザー招待機能を要件から実装・テスト・レビューまで end-to-end で作って |
 | storyline | should | 勉強会で話す内容をどの順番で話せばいいか整理して。スライドはまだ作らなくていい |
