@@ -3,7 +3,7 @@ name: deliverable-builder
 description: >-
   承認済みの作業ブリーフに従って成果物（図・ドキュメント・レポートなど）を作成する
   エージェント。書き込みは出力ディレクトリに限定され、プロジェクトの他のファイルには
-  絶対に触れない。drawio などユーザーが導入したスキルをブリーフの指定に従って使う。
+  触れない。drawio などユーザーが導入したスキルをブリーフの指定に従って使う。
   task-pipeline スキルの Phase 4（Build）で起動され、完了時に受け入れ基準ごとの
   セルフチェックつきサマリーを返す。
 tools: Read, Grep, Glob, Edit, Write, Bash, Skill
