@@ -18,7 +18,7 @@ Claude Code をより快適に使うためのプラグイン・テンプレー�
 ## はじめに: どこから始める？
 
 1. **何を作るかで土台を選ぶ**
-   - コードで機能開発する → [AI-DLC](https://github.com/awslabs/aidlc-workflows)（レビューとセンサーを有効にして使う）。
+   - コードで機能開発する → [AI-DLC](https://github.com/awslabs/aidlc-workflows)。頼むメモから結果までまとめて進めるなら `pipeline` の `/code-flow`。
      小さな機能なら [obra/superpowers](https://github.com/obra/superpowers)。このリポジトリには同等品を置かない
      — いちばん簡単な使い方は [図つきの手引き](docs/aidlc/)
 
@@ -35,7 +35,7 @@ Claude Code をより快適に使うためのプラグイン・テンプレー�
 
 | プラグイン | 何をするか | 主な入口 | 自動 |
 |---|---|---|---|
-| [pipeline](plugins/pipeline/) | コード以外の成果物を、調査→要件→ブリーフ→作成→レビューのエージェント連鎖と3つの承認点で作る。スライドや説明資料は、すり合わせと立場を分けたレビューに手をかける専用の段階で作る。調査は、問いを絞ってから元の情報で確かめる段階で進める。承認点の要約、過去の設計書からの型の提案、設計書・マニュアル用のスキル、経緯を知らない目での完了検証も同梱 | `/pipeline-setup`・`/task-pipeline`・`/storyline`・`/gate-summary`・`/past-patterns`・`/design-docs`・`/manual-write`・`/manual-check`・`/verify-fresh` | なし（フックは pipeline-setup が導入先へコピー: 機密コミット防止・書き込みガード・SPEC 注入・更新漏れ通知） |
+| [pipeline](plugins/pipeline/) | コード以外の成果物を、調査→要件→ブリーフ→作成→レビューのエージェント連鎖と3つの承認点で作る。スライドや説明資料は、すり合わせと立場を分けたレビューに手をかける専用の段階で作る。調査は、問いを絞ってから元の情報で確かめる段階で進める。コードの変更は、AI-DLC の前後（頼むメモ・動作確認とレビュー・結果）だけを受け持つ。承認点の要約、過去の設計書からの型の提案、設計書・マニュアル用のスキル、経緯を知らない目での完了検証も同梱 | `/pipeline-setup`・`/task-pipeline`・`/code-flow`・`/storyline`・`/gate-summary`・`/past-patterns`・`/design-docs`・`/manual-write`・`/manual-check`・`/verify-fresh` | なし（フックは pipeline-setup が導入先へコピー: 機密コミット防止・書き込みガード・SPEC 注入・更新漏れ通知） |
 | [cli-bridge](plugins/cli-bridge/) | 外部の AI コーディング CLI（Codex・Kiro）に read-only で相談・レビューを任せる | `/codex-ask`・`/kiro-ask`・`/kiro-review` | なし（プラン前レビューは手動配線の opt-in） |
 | [agent-review-panel](plugins/agent-review-panel/) | 複数ペルソナの敵対的パネルレビュー（ブラインド並列→相互批判→統合）。`deep`・`codex`・`kiro` で拡張 | `/review-panel` | なし |
 | [adoption-review](plugins/adoption-review/) | 外部の技術・OSS・論文・ポストを Web の一次情報から敵対的に評価し、採用可否を判定する | `/adoption-review` | なし |
@@ -51,10 +51,10 @@ Claude Code をより快適に使うためのプラグイン・テンプレー�
 
 | やりたいこと | 使うもの |
 |---|---|
-| コードの機能開発を end-to-end で | [obra/superpowers](https://github.com/obra/superpowers) |
+| コードの要件・設計・実装・テスト | [AI-DLC](https://github.com/awslabs/aidlc-workflows)・[obra/superpowers](https://github.com/obra/superpowers) |
 | Codex にレビュー・実装を委譲する | 公式 [openai/codex-plugin-cc](https://github.com/openai/codex-plugin-cc) |
 | 要件を質問で詰める（単体で） | [mattpocock/skills](https://github.com/mattpocock/skills) の `grilling` |
-| 既存コード・成果物から仕様を逆引きする | [cc-rsg](https://github.com/daishir0/cc-rsg) 等 |
+| 既存コード・成果物から仕様を逆引きする | [cc-rsg](https://github.com/daishir0/cc-rsg)・[Reverse Spec Flow](https://github.com/aws-samples/sample-reverse-spec-flow) 等 |
 | 完了条件まで自律で回す | 本体の `/goal` |
 | 作る→検査→直すの反復 | [sdsrss/loop_eng](https://github.com/sdsrss/loop_eng)・本体の `/goal` |
 | PR の作成から CI の修正まで | 公式 `commit-commands`・本体の `/autofix-pr` |

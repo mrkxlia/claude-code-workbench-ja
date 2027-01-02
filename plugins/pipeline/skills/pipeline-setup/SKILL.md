@@ -26,7 +26,7 @@ disable-model-invocation: true
 解析項目・配置ファイル・チェックリストの詳細は別冊 [`references/deliverable-mode.md`](references/deliverable-mode.md)
 を該当 Step で必ず参照する。
 
-**コードで機能開発したいリポジトリには導入しない。** [superpowers](https://github.com/obra/superpowers)
+**コードで機能開発したいリポジトリには導入しない**（導入せずに使える `/code-flow` がある）。[superpowers](https://github.com/obra/superpowers)
 （導入手順は上流の README）を案内して止まる。
 
 その他の別冊（必要になった Step で読む）:
@@ -68,7 +68,7 @@ Step 8  🛑 チェックポイント2: 導入結果のレビューと試運転�
 ## Step 0: 前提チェック
 
 1. **用途を確かめる。** 依頼がコードの機能開発なら、このスキルは導入しない —
-   [superpowers](https://github.com/obra/superpowers) を案内して止まる（このパイプラインはコード以外の
+   `/code-flow`（AI-DLC を使う）か [superpowers](https://github.com/obra/superpowers) を案内して止まる（このパイプラインはコード以外の
    成果物用）。成果物が中心なら続ける
 2. カレントディレクトリが git リポジトリかを確認する（`git rev-parse --is-inside-work-tree`）。
    **git リポジトリでない場合は停止せず**、次の2択をユーザーに提示して選んでもらう:

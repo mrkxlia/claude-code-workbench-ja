@@ -1,4 +1,4 @@
-# pipeline — コード以外の成果物を、専門エージェントの連鎖で作るパイプライン
+# pipeline — 成果物を、人の承認を挟みながら段階で作るパイプライン
 
 Claude Code のサブエージェント・スキル・フックを組み合わせて、図・ドキュメント・レポート・設計書などの
 **コード以外の成果物**づくりを、承認ゲート付きの流れ作業に変えるテンプレートです。
@@ -71,8 +71,29 @@ Claude Code のサブエージェント・スキル・フックを組み合わ�
 - [`japanese-tech-writing`](https://gist.github.com/k16shikano/fd287c3133457c4fd8f5601d34aa817d)（同梱していない）が入っていれば、報告書の文を直すときに使う
 - 見る回数などの決まりは [`research.md`](skills/task-pipeline/references/research.md)
 
-> **コードの機能開発は [AI-DLC](https://github.com/awslabs/aidlc-workflows) か [obra/superpowers](https://github.com/obra/superpowers) を使ってください**
-> （計画・テスト・サブエージェント駆動の実装・レビューまで保守された形で持っているため）。pipeline はそれらが扱わない
+### コードの変更
+
+「この画面に検索を付けて」「二重に登録される不具合を直して」のように頼むと、`/code-flow` が AI-DLC の前と後を受け持ちます。
+
+```
+0 古いコードを読む（要るときだけ） → 1 頼むメモ → 2 要件と設計 → 3 実装とテスト → 4 動かして読み直す → 5 結果
+                                                  └──── AI-DLC が受け持つ ────┘
+```
+
+| 変更 | AI-DLC の進め方 | あなたがしっかり読む所 |
+|---|---|---|
+| ふだん | `express` | 2か所（メモ・結果） |
+| 戻しにくい変更（データの形・権限・お金の計算・外への通知など） | `classic` | 3か所（メモ・設計・結果） |
+
+- メモは、成功の条件・してはいけないこと・確かめ方・あなたの予想の4行。予想は AI が書かず、「分からない」でもよい。結果でその予想と比べる
+- **AI-DLC 自身の承認は別に残る。** ステージごとに要約と承認の質問が出る。設計のほかは、メモと違う所が無ければ承認でよい。仮の小さな題材では、`express` で4回、`classic` で質問も入れて16回出た
+- 結果の前に、実際に動かして確かめ、`/code-review` を必ず通す。画面は Chrome（`claude --chrome`）か Playwright で見る
+- [AI-DLC](https://github.com/awslabs/aidlc-workflows) は別に入れておく（入っていなければ、メモを作って止まる）。導入は [手引き](../../docs/aidlc/README.md)
+- 仕様書の無い古いコードでは、[Reverse Spec Flow](https://github.com/aws-samples/sample-reverse-spec-flow) を先に使うかを聞く。起こした仕様書は公開の場所に置かない
+- `/pipeline-setup` は要らない
+
+> **要件・設計・実装そのものは [AI-DLC](https://github.com/awslabs/aidlc-workflows) か [obra/superpowers](https://github.com/obra/superpowers) に任せます**
+> （計画・テスト・サブエージェント駆動の実装・レビューまで保守された形で持っているため）。pipeline はその前後と、それらが扱わない
 > 設計書・手順書・図に絞り、過去の設計書からの型の提案と Word・Excel での納品で差をつけます。
 
 > 本セクションは @sairahul1 氏の記事
@@ -98,6 +119,7 @@ Claude Code のサブエージェント・スキル・フックを組み合わ�
 | スキル | 使いどころ |
 |---|---|
 | `/task-pipeline <依頼>` | 成果物を5工程で作る。スライドや説明資料、調査は専用の段階で進める（入口） |
+| `/code-flow [足したい機能・直したい不具合]` | コードの変更を、頼むメモ → AI-DLC → 動作確認とレビュー → 結果の順に進める |
 | `/storyline [資料の説明]` | スライドや説明資料の話の流れ（1枚1主張と根拠）だけを、読む人が知りたい順に作る |
 | `/design-docs [フェーズ] [対象]` | 要件定義・基本設計・詳細設計・DB設計・図表を、フェーズごとに固定した章立てで書く |
 | `/manual-write [作りたいマニュアル]` | 業務マニュアル・手順書・runbook・操作マニュアル・チェックリストを、種類と形式を決めて出典つきの原則で書く |
@@ -295,8 +317,9 @@ GitHub [spec-kit](https://github.com/github/spec-kit)・Kiro・cc-sdd などは 
 
 | 名前 | 作った人 | 使い方 | 使った所 | ライセンス |
 |---|---|---|---|---|
-| [mattpocock/skills](https://github.com/mattpocock/skills) の `grilling` | Matt Pocock | 考え方だけ | `asking.md` | MIT, Copyright (c) 2026 Matt Pocock |
-| [AI-DLC](https://github.com/awslabs/aidlc-workflows) | awslabs | 考え方だけ | `presentation.md`・`asking.md` | MIT-0 |
+| [mattpocock/skills](https://github.com/mattpocock/skills) の `grilling`・`grill-with-docs`（[投稿](https://x.com/uehaj/status/2096132044212650269)） | Matt Pocock | 考え方だけ | `asking.md`・`code-flow`（判断の記録を残す目安） | MIT, Copyright (c) 2026 Matt Pocock |
+| [AI-DLC](https://github.com/awslabs/aidlc-workflows) | awslabs | 呼ぶだけ。考え方も | `code-flow`・`presentation.md`・`asking.md` | MIT-0 |
+| [Reverse Spec Flow](https://github.com/aws-samples/sample-reverse-spec-flow)（[紹介](https://aws.amazon.com/jp/blogs/news/aidm-introducing-reverse-spec-flow/)） | aws-samples | 呼ぶだけ | `code-flow` | MIT-0 |
 | [naruhodo](https://github.com/nobunosuke/naruhodo) | nobunosuke | 考え方だけ | `slide-look.md`・`gate-summary` | MIT, Copyright (c) 2026 nobunosuke |
 | [draw.io 公式の drawio プラグイン](https://github.com/jgraph/drawio-mcp) | jgraph | 呼ぶだけ | `presentation.md` | AGPL-3.0-only |
 | [review-wizard](https://zenn.dev/uehaj/articles/claude-code-review-wizard-plugin) | uehaj | 呼ぶだけ | `gate-summary` | MIT |
@@ -326,4 +349,8 @@ GitHub [spec-kit](https://github.com/github/spec-kit)・Kiro・cc-sdd などは 
 | 報連相のメモ（[投稿](https://x.com/ysk_motoyama/status/1976611538544058845)・[記事](https://note.com/yusuke_motoyama/n/n6b0d5a36a93e)） | yusuke_motoyama | `research.md` |
 | [Opus 5.6 の使い方](https://claude.dev/blog/getting-the-most-out-of-opus-5-6/) | Anthropic | `research.md` |
 | [Claude Code の使い方の見直し](https://claude.dev/blog/rethinking-claude-code-best-practices/) | Anthropic | 各スキルの強い言い方の点検 |
+| [考えずに承認しないチーム作り](https://speakerdeck.com/yuukiyo/building-teams-that-resist-cognitive-surrender-in-ai-dlc) | yuukiyo | `code-flow`（頼むメモ・予想・承認の画面） |
+| [AI 4人で業務アプリを作り直した話](https://powerdaaps.hatenablog.com/entry/2026/07/26/204536) | powerdaaps | `code-flow`（失敗から検査を足す） |
+| [レビュー支援の取り組み](https://tech.cygames.co.jp/archives/11637/) | Cygames | `code-flow`（呼び出し元と同じ処理も読む） |
+| [動作確認を Chrome に任せる](https://x.com/dall_develop/status/2126183825147560225) | @dall_develop | `code-flow`（動かして確かめる） |
 | [自分で良くなる AI の設計](https://zenn.dev/y8dectir/articles/61e0756987b143) | y8dectir | `presentation.md` |

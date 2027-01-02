@@ -8,8 +8,9 @@ AI-DLC は大きな機能向けに30ステージありますが、最初は `exp
 ## 要点
 
 - **始め方** — プロジェクトで最初に1回 `aidlc config --harness claude` と `aidlc doctor`。あとは Claude Code で `/aidlc express <作りたいもの>`。
-  小さな修正は `bugfix`、試作は `poc`、本番の大きな機能だけ `feature`。`express` はレビュアーを使わないので、
-  本番に出すものはレビュー付きのスコープ（`mvp`・`feature` など）で回す
+  小さな修正は `bugfix`、試作は `poc`、本番の大きな機能だけ `feature`。`express` はレビュー役を使わないので、
+  **終わったら必ず `/code-review` を通す**。データの形・権限など、あとから戻しにくい変更は `classic` にして、設計も読む。
+  前後（頼むメモ・動作確認とレビュー・結果）も含めて任せるなら、pipeline の [`/code-flow`](../../plugins/pipeline/README.md#コードの変更) を使う
 - **承認点は消せないが、重みは変えてよい** — AI-DLC は初期化以外の各ステージで止まり、5〜10行の要約表と Approve / Request Changes を出す。
   しっかり読むのは「何を作るか」が決まる要件分析。ほかは要約表を見て、気になる所がなければ承認でよい
 - **返事は普通の言葉でよい** — 「OK、ただし〜を直して」は承認と修正の両方として扱われる

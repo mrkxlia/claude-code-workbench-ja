@@ -50,3 +50,4 @@
 | [2027-01-02-presentation-flow](decisions/2027-01-02-presentation-flow.md) | pipeline に、人に見せる資料（スライド・説明資料）を作る流れを足した決定と、動かした結果 |
 | [2027-01-02-slide-sketch](decisions/2027-01-02-slide-sketch.md) | スライドを作る前に全部の枚の下描きを見せる決定と、図の選び方・想定質問など |
 | [2027-01-02-research-flow-and-wording](decisions/2027-01-02-research-flow-and-wording.md) | pipeline に調査の流れと仕上げの文直しを足した決定と、記事・道具11件の扱い |
+| [2027-01-02-code-flow](decisions/2027-01-02-code-flow.md) | コードの変更で、AI-DLC の前と後だけを受け持つ code-flow を足した決定と、記事・道具6件の扱い |
