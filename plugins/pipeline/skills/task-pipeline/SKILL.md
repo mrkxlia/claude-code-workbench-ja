@@ -1,7 +1,7 @@
 ---
 name: task-pipeline
 description: >-
-  コード以外の成果物（drawio 図・ドキュメント・レポート・スライドや説明資料等）を、エージェントの連鎖と人の承認で end-to-end に作るオーケストレーター。「この図を描いて」「〜のドキュメントを作って」「部長に説明するスライドを作って」「隣の課にお願いする説明資料を作って」など、人に見せたり残したりする物を1つ作る依頼や /task-pipeline で発動し、/task-pipeline 再開 [slug] で再開できる。
+  コード以外の成果物（drawio 図・ドキュメント・スライドや説明資料・調査の報告等）を、エージェントの連鎖と人の承認で end-to-end に作るオーケストレーター。「この図を描いて」「〜のドキュメントを作って」「部長に説明するスライドを作って」「隣の課にお願いする説明資料を作って」「どのツールにするか決めたいので調べて比べて」など、人に見せたり残したりする物を1つ作る依頼、何かを決めるためや広く知るための調査の依頼や /task-pipeline で発動し、/task-pipeline 再開 [slug] で再開できる。答えが1つに決まる質問には使わない。
 argument-hint: "[依頼の説明]"
 ---
 
@@ -12,15 +12,18 @@ argument-hint: "[依頼の説明]"
 各フェーズで Task ツールを使って対応するサブエージェントを起動し、
 中間成果物の保存・受け渡し・人間チェックポイントでの停止だけを行う。
 
-## 最初に分ける — 人に見せる資料か
+## 最初に分ける — 調査か、人に見せる資料か
+
+**調べて答えを出すこと自体が目的**（決めるため、知るため）なら、下の Phase 1〜5 は使わず、[`references/research.md`](references/research.md) の段階で進める。
+始める前にこのファイルと [`references/stances.md`](references/stances.md) を読む。手元のプロジェクトを調べて設計書などに残すなら、下の流れにする。
 
 スライド・説明資料・提案のように、**人に見せて、分かってもらうか動いてもらうための物**なら、下の Phase 1〜5 は使わず、
 [`references/presentation.md`](references/presentation.md) の段階で進める。質問は [`references/asking.md`](references/asking.md) の
 「人に見せる資料のとき」、レビュー役に渡す文は [`references/stances.md`](references/stances.md) を使う。始める前に3つとも読む。
-見た目の決まり [`references/slide-look.md`](references/slide-look.md) は、作る担当にパスを渡す。
-Phase 0・中断からの再開・オーケストレーターのルールはそのまま効く（止まる場所と status.md のひな形は presentation.md のほうを使う）。
+見た目の決まり [`references/slide-look.md`](references/slide-look.md) と文の直し方 [`references/wording.md`](references/wording.md) は、作る担当にパスを渡す。
+Phase 0・中断からの再開・オーケストレーターのルールはそのまま効く（止まる場所と status.md のひな形は presentation.md か research.md のほうを使う）。
 
-図・設計書・手順書・調査レポートは、下の流れで作る。どちらか迷ったら、読む人に何かしてほしいなら資料、正しく残すのが目的なら下の流れにする。
+図・設計書・手順書は、下の流れで作る。どちらか迷ったら、読む人に何かしてほしいなら資料、正しく残すのが目的なら下の流れにする。
 
 ## 全体の流れ
 
@@ -79,7 +82,7 @@ brief に「並列実行プラン」で独立グループが宣言されてい�
 
 成果物本体の保存先はここではなく、CLAUDE.md で定めた**出力ディレクトリ**である。
 
-**重要:** researcher / requirements-writer / brief-writer / final-reviewer は読み取り専用で
+researcher / requirements-writer / brief-writer / final-reviewer は読み取り専用で
 ファイルに書き込めない。彼らの出力（テキスト）を `docs/task-pipeline/<slug>/` に保存するのは
 あなた（メインセッション）の仕事である。
 
@@ -205,10 +208,10 @@ git 管理されていないプロジェクトでは、成果物ファイル一�
 セッション中断やコンパクションで進行状態を見失ったら、会話の記憶ではなく
 `docs/task-pipeline/<slug>/status.md` を正として再開する:
 
-0. status.md に「種類: 人に見せる資料」とあれば、presentation.md の段階で再開する（質問とレビューの回数も status.md の続きから数える）
+0. status.md に「種類: 人に見せる資料」とあれば presentation.md、「種類: 調査」とあれば research.md の段階で再開する（質問とレビューの回数も status.md の続きから数える）
 1. `/task-pipeline 再開 <slug>`（または slug を特定できる再開の依頼）を受けたら、
    `docs/task-pipeline/<slug>/` の status.md と保存済みの中間成果物
-   （research.md / requirements.md / brief.md、人に見せる資料なら answers.md / summary.md / storyline.md / material.md）を読む
+   （research.md / requirements.md / brief.md、人に見せる資料なら answers.md / summary.md / storyline.md / material.md、調査なら question.md / sources.md / report.md）を読む
 2. status.md の最初の未チェックフェーズから処理を続ける
 3. 承認が記録されているチェックポイントは再承認を求めない（承認済みの成果物をそのまま入力に使う）
 4. status.md と現実が食い違う場合（例: Phase 3 がチェック済みなのに brief.md が無い）は、
@@ -218,7 +221,7 @@ git 管理されていないプロジェクトでは、成果物ファイル一�
 
 - **止まるのは決めた場所だけ。** ユーザーに聞いて止まってよいのは、CP1〜CP3、Phase 1 の未解決の質問、
   Phase 2・3 の質問ラウンド、Phase 4 の要件側の問題、差し戻し上限の超過のときだけ。
-  人に見せる資料では、presentation.md の「止まる場所」の5つだけ。
+  人に見せる資料と調査では、presentation.md・research.md の「止まる場所」だけ。
   それ以外のフェーズの切り替わりで「次に進んでよいですか」と聞かない。承認済みの次の1フェーズは聞かずに実行する
 - チェックポイントのスキップは、ユーザーが事前に明示的に指示した場合のみ許される
 - 各エージェントには必要な中間成果物だけを渡す。会話履歴全体を流し込まない（コンテキストを汚さない）

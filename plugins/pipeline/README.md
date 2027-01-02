@@ -1,4 +1,4 @@
-# pipeline — コード以外の成果物を、専門エージェントの連鎖で作るパイプライン
+# pipeline — 成果物を、人の承認を挟みながら段階で作るパイプライン
 
 Claude Code のサブエージェント・スキル・フックを組み合わせて、図・ドキュメント・レポート・設計書などの
 **コード以外の成果物**づくりを、承認ゲート付きの流れ作業に変えるテンプレートです。
@@ -39,17 +39,61 @@ Claude Code のサブエージェント・スキル・フックを組み合わ�
 - 反対する役・漏れを探す役・出典や数字を確かめる役は、[cli-bridge](../cli-bridge/) の `codex-ask` があれば Codex が受け持つ
   （**資料の中身が Codex に送られる**。送りたくなければ CLAUDE.md に「資料を外部へ送らない」と書く）。無くても最後まで進み、「別のモデルでは見ていない」と表示する
 - 同じ重い指摘が2回続くか、段階ごとの回数の上限に届いたら、完成と言わずに残った指摘を見せて止まる
-- スライドは、作る前に全部の枚の下描き（番号・題・図のだいたいの形）を、話の流れの画面で一緒に見せる。「3枚目の図を棒に」のように言えば直る。見る回数は増えない
+- スライドは、作る前に全部の枚の下描き（番号・題・図のだいたいの形）を、話の流れの画面で一緒に見せる。「2枚目は表がいい」のように言えば直る。見る回数は増えない
 - 念入りでは、聞かれそうなことと答えを5つまで、話すメモに書く
 - 話の流れを見てから言いたいことが変わったら、前の版を残し、変わった項目に関わる枚だけを直す（見る回数は、戻りが無いときの数）
 - 会社の PowerPoint テンプレートを使える。最初のスライドで1回だけ場所を聞き、自分用の `~/.claude/CLAUDE.md` に1行で残す。次からは聞かずに使い、
   `.pptx` で出す。変えるときはその行を直すか「テンプレートを変えて」と頼む（プロジェクトの外のファイルなので、Claude Code が読み書きの許可を求めることがある）
 - アーキテクチャ図などは draw.io で作り、元の `.drawio` を残して PNG を貼る。draw.io 公式の [`drawio` プラグイン](https://github.com/jgraph/drawio-mcp)
   （AGPL-3.0。同梱していない）と draw.io のデスクトップ版を使う。無ければ図の場所を空けて進み、仕上げの画面で知らせる
+- 仕上げの前に、中身の無い言葉（適切に・様々な など）を直す。数字や言い切りの強さが変わっていないかをスクリプトで確かめ、前と後の違いに色を付けた HTML を残す。
+  [`nihongo`](https://github.com/AnIT012/nihongo)（MIT。同梱していない）が入っていれば、それで直す
+- 画面で頼んだ直しは `~/.claude/task-pipeline-fixes.md`（プロジェクトの外）にたまり、次の最初の案に使う。消したい行は手で消せる
+- AWS の [Spec-Driven Presentation Maker](https://github.com/aws-samples/sample-spec-driven-presentation-maker)（MIT-0。同梱していない）がつながっていれば、PowerPoint を作る候補にする
 - 段階・立場・止まる場所の決まりは [`presentation.md`](skills/task-pipeline/references/presentation.md)。スライドの文字・色・グラフの決まりは [`slide-look.md`](skills/task-pipeline/references/slide-look.md)
 
-> **コードの機能開発は [AI-DLC](https://github.com/awslabs/aidlc-workflows) か [obra/superpowers](https://github.com/obra/superpowers) を使ってください**
-> （計画・テスト・サブエージェント駆動の実装・レビューまで保守された形で持っているため）。pipeline はそれらが扱わない
+### 調査（決めるため・知るため）
+
+「どのツールにするか決めたいので調べて比べて」のように頼むと、調査用の4段で進みます。
+
+```
+1 問いを絞る → 2 広く探す → 3 元の情報で確かめる → 4 結論（予想／分かったこと／だから）
+```
+
+| 調査 | あなたが見る回数 |
+|---|---|
+| 何かを決める | 2回（1と4） |
+| 知りたいだけ | 1回（4） |
+| 答えが1つに決まる質問 | この流れを使わず、すぐ答える |
+
+- 始める前に、予想と「何が見つかれば予想がひっくり返るか」を書く。結論には、資料どうしの食い違いと、分からなかったことも出す
+- 候補を選ぶ調査では、候補ごとに「採用・見送り・保留」を選べる
+- [`japanese-tech-writing`](https://gist.github.com/k16shikano/fd287c3133457c4fd8f5601d34aa817d)（同梱していない）が入っていれば、報告書の文を直すときに使う
+- 見る回数などの決まりは [`research.md`](skills/task-pipeline/references/research.md)
+
+### コードの変更
+
+「この画面に検索を付けて」「二重に登録される不具合を直して」のように頼むと、`/code-flow` が AI-DLC の前と後を受け持ちます。
+
+```
+0 古いコードを読む（要るときだけ） → 1 頼むメモ → 2 要件と設計 → 3 実装とテスト → 4 動かして読み直す → 5 結果
+                                                  └──── AI-DLC が受け持つ ────┘
+```
+
+| 変更 | AI-DLC の進め方 | あなたがしっかり読む所 |
+|---|---|---|
+| ふだん | `express` | 2か所（メモ・結果） |
+| 戻しにくい変更（データの形・権限・お金の計算・外への通知など） | `classic` | 3か所（メモ・設計・結果） |
+
+- メモは、成功の条件・してはいけないこと・確かめ方・あなたの予想の4行。予想は AI が書かず、「分からない」でもよい。結果でその予想と比べる
+- **AI-DLC 自身の承認は別に残る。** ステージごとに要約と承認の質問が出る。設計のほかは、メモと違う所が無ければ承認でよい。仮の小さな題材では、`express` で4回、`classic` で質問も入れて16回出た
+- 結果の前に、実際に動かして確かめ、`/code-review` を必ず通す。画面は Chrome（`claude --chrome`）か Playwright で見る
+- [AI-DLC](https://github.com/awslabs/aidlc-workflows) は別に入れておく（入っていなければ、メモを作って止まる）。導入は [手引き](../../docs/aidlc/README.md)
+- 仕様書の無い古いコードでは、[Reverse Spec Flow](https://github.com/aws-samples/sample-reverse-spec-flow) を先に使うかを聞く。起こした仕様書は公開の場所に置かない
+- `/pipeline-setup` は要らない
+
+> **要件・設計・実装そのものは [AI-DLC](https://github.com/awslabs/aidlc-workflows) か [obra/superpowers](https://github.com/obra/superpowers) に任せます**
+> （計画・テスト・サブエージェント駆動の実装・レビューまで保守された形で持っているため）。pipeline はその前後と、それらが扱わない
 > 設計書・手順書・図に絞り、過去の設計書からの型の提案と Word・Excel での納品で差をつけます。
 
 > 本セクションは @sairahul1 氏の記事
@@ -74,7 +118,8 @@ Claude Code のサブエージェント・スキル・フックを組み合わ�
 
 | スキル | 使いどころ |
 |---|---|
-| `/task-pipeline <依頼>` | 成果物を5工程で作る。スライドや説明資料は専用の段階で作る（入口） |
+| `/task-pipeline <依頼>` | 成果物を5工程で作る。スライドや説明資料、調査は専用の段階で進める（入口） |
+| `/code-flow [足したい機能・直したい不具合]` | コードの変更を、頼むメモ → AI-DLC → 動作確認とレビュー → 結果の順に進める |
 | `/storyline [資料の説明]` | スライドや説明資料の話の流れ（1枚1主張と根拠）だけを、読む人が知りたい順に作る |
 | `/design-docs [フェーズ] [対象]` | 要件定義・基本設計・詳細設計・DB設計・図表を、フェーズごとに固定した章立てで書く |
 | `/manual-write [作りたいマニュアル]` | 業務マニュアル・手順書・runbook・操作マニュアル・チェックリストを、種類と形式を決めて出典つきの原則で書く |
@@ -137,7 +182,7 @@ pipeline/
 ├── .claude-plugin/plugin.json
 ├── agents/                                  # 上の「専門エージェント」の9種
 ├── skills/
-│   ├── task-pipeline/{SKILL.md,references/} # オーケストレーター（5工程）。質問の手順は asking.md、人に見せる資料は presentation.md と stances.md
+│   ├── task-pipeline/{SKILL.md,references/,scripts/} # オーケストレーター（5工程）。人に見せる資料は presentation.md、調査は research.md、文の直しは wording.md と wording_diff.py
 │   ├── storyline/SKILL.md                   # 話の流れを作る
 │   ├── gate-summary/SKILL.md                # 承認点の要約と選択肢
 │   ├── past-patterns/SKILL.md               # 過去の設計書から型を提案・索引の更新
@@ -154,6 +199,7 @@ pipeline/
 │   ├── guard-builder-paths.{sh,ps1}         # ビルダーの担当外パスへの書き込みを exit 2 で拒否（frontmatter から）
 │   ├── inject-spec-summary.{sh,ps1}         # SPEC.md の [確定] 要件の目次を SessionStart/SubagentStart で注入
 │   └── spec-sync-reminder.{sh,ps1}          # SPEC.md の未同期を知らせる通知
+├── tests/                                   # wording_diff.py のテスト
 └── setup/settings.json                      # フック配線のサンプル
 ```
 
@@ -259,7 +305,52 @@ GitHub [spec-kit](https://github.com/github/spec-kit)・Kiro・cc-sdd などは 
 
 ## ライセンス・出典
 
-[@sairahul1 氏の記事](https://x.com/sairahul1/status/2058832033628241931)のコンセプト（専門エージェントの連鎖・
-3チェックポイント・CLAUDE.md の育て方）に基づく独自実装です。リポジトリの [LICENSE](../../LICENSE)（MIT）に従います。
-Phase 2・3 の質問の手順（[`asking.md`](skills/task-pipeline/references/asking.md)）は
-[mattpocock/skills](https://github.com/mattpocock/skills) の `grilling`（MIT）の考え方を参考にしています。
+このプラグインは、リポジトリの [LICENSE](../../LICENSE)（MIT）に従います。
+次の記事・発表・道具から多くを学びました。公開してくださった皆さんに感謝します。
+
+- **考え方だけ** — 文章・図・プロンプト・コードは入れず、自分たちの言葉で書き直した物
+- **呼ぶだけ** — 同梱も導入もせず、使う人が別に入れていれば呼ぶ物。使うときは、それぞれのライセンスに従ってください
+
+### 道具・スキル
+
+ライセンスは、特に書いた物を除き 2027-01-02 に元のページで確かめました。
+
+| 名前 | 作った人 | 使い方 | 使った所 | ライセンス |
+|---|---|---|---|---|
+| [mattpocock/skills](https://github.com/mattpocock/skills) の `grilling`・`grill-with-docs`（[投稿](https://x.com/uehaj/status/2096132044212650269)） | Matt Pocock | 考え方だけ | `asking.md`・`code-flow`（判断の記録を残す目安） | MIT, Copyright (c) 2026 Matt Pocock |
+| [AI-DLC](https://github.com/awslabs/aidlc-workflows) | awslabs | 呼ぶだけ。考え方も | `code-flow`・`presentation.md`・`asking.md` | MIT-0 |
+| [Reverse Spec Flow](https://github.com/aws-samples/sample-reverse-spec-flow)（[紹介](https://aws.amazon.com/jp/blogs/news/aidm-introducing-reverse-spec-flow/)） | aws-samples | 呼ぶだけ | `code-flow` | MIT-0 |
+| [naruhodo](https://github.com/nobunosuke/naruhodo) | nobunosuke | 考え方だけ | `slide-look.md`・`gate-summary` | MIT, Copyright (c) 2026 nobunosuke |
+| [draw.io 公式の drawio プラグイン](https://github.com/jgraph/drawio-mcp) | jgraph | 呼ぶだけ | `presentation.md` | AGPL-3.0-only |
+| [review-wizard](https://zenn.dev/uehaj/articles/claude-code-review-wizard-plugin) | uehaj | 呼ぶだけ | `gate-summary` | MIT |
+| [nihongo](https://github.com/AnIT012/nihongo) | AnIT012 | 呼ぶだけ | `wording.md` | MIT, Copyright (c) 2026 AnIT012 |
+| [japanese-tech-writing](https://gist.github.com/k16shikano/fd287c3133457c4fd8f5601d34aa817d) | k16shikano | 呼ぶだけ。推測の扱いは考え方も | `wording.md` | Unlicense と記載（全文は未確認） |
+| [Spec-Driven Presentation Maker](https://github.com/aws-samples/sample-spec-driven-presentation-maker) | aws-samples | 呼ぶだけ | `presentation.md` | MIT-0（NOTICE あり） |
+
+### 記事・発表・本（どれも考え方だけ）
+
+再利用の許可は見つからなかったので、文章や図は使っていません。
+
+| 名前 | 作った人 | 使った所 |
+|---|---|---|
+| [How to Build a Software Factory with Claude Code](https://x.com/sairahul1/status/2058832033628241931) | @sairahul1 | `task-pipeline`（専門エージェントの連鎖・3つの承認点・CLAUDE.md の育て方） |
+| [Sonnet で成果を出す設計と実践](https://speakerdeck.com/kintotechdev/sonnet-de-seika-o-dasu-sekkei-to-jissen) | KINTO テクノロジーズ | `task-pipeline` |
+| [質問に詰まったら分ける](https://tech.algomatic.jp/entry/2026/08/31/185832) | Algomatic | `asking.md` |
+| [資料のストーリーライン](https://note.com/yusuke_motoyama/n/n512eaf54cbb9) | yusuke_motoyama | `presentation.md`・`asking.md` |
+| [説明の型](https://x.com/fujikururi/status/2138808550512320698) | @fujikururi | `storyline` |
+| [AI で資料を作る記事](https://x.com/uchita_success/status/2138942834027982963) | @uchita_success | `slide-look.md`・`stances.md`・`presentation.md`・`gate-summary` |
+| [スライド作りのプロンプトの記事](https://x.com/uchita_success/status/2138255043925327944) | @uchita_success | `storyline`・`presentation.md`・`gate-summary` |
+| [Claude っぽいスライドを避ける](https://qiita.com/nuco_d/items/b279477cbcdbe5921abd) | nuco_d | `presentation.md`・`slide-look.md` |
+| [学術情報デザインの本](https://web.cshe.nagoya-u.ac.jp/publication/handbook/img/design_fundation.pdf) | 名古屋大学 | `slide-look.md` |
+| AI で失敗しがちな HTML（[投稿](https://x.com/clockmaker/status/2129126392529084729)・[発表資料](https://speakerdeck.com/clockmaker/261205-ai-slop)） | clockmaker | `slide-look.md` |
+| 目が滑る AI の文章（[投稿](https://x.com/koder_dev/status/2132053667423605107)・[記事](https://developers.freee.co.jp/entry/freee-qa-advent-calendar2026-day9)） | @koder_dev・freee | `wording.md` |
+| Copilot で認知負荷を減らす（[投稿](https://x.com/yuyanz_/status/2130293143606325478)・[記事](https://qiita.com/yuyanz/items/c6b957ed738457b2057e)） | yuyanz | `wording.md`・`wording_diff.py` |
+| Copilot が作る HTML の工夫（[投稿](https://x.com/yuyanz_/status/2129484654029980084)・[記事](https://qiita.com/yuyanz/items/8072ab2500b0eef8d3d9)） | yuyanz | `research.md` |
+| 報連相のメモ（[投稿](https://x.com/ysk_motoyama/status/1976611538544058845)・[記事](https://note.com/yusuke_motoyama/n/n6b0d5a36a93e)） | yusuke_motoyama | `research.md` |
+| [Opus 5.6 の使い方](https://claude.dev/blog/getting-the-most-out-of-opus-5-6/) | Anthropic | `research.md` |
+| [Claude Code の使い方の見直し](https://claude.dev/blog/rethinking-claude-code-best-practices/) | Anthropic | 各スキルの強い言い方の点検 |
+| [考えずに承認しないチーム作り](https://speakerdeck.com/yuukiyo/building-teams-that-resist-cognitive-surrender-in-ai-dlc) | yuukiyo | `code-flow`（頼むメモ・予想・承認の画面） |
+| [AI 4人で業務アプリを作り直した話](https://powerdaaps.hatenablog.com/entry/2026/07/26/204536) | powerdaaps | `code-flow`（失敗から検査を足す） |
+| [レビュー支援の取り組み](https://tech.cygames.co.jp/archives/11637/) | Cygames | `code-flow`（呼び出し元と同じ処理も読む） |
+| [動作確認を Chrome に任せる](https://x.com/dall_develop/status/2126183825147560225) | @dall_develop | `code-flow`（動かして確かめる） |
+| [自分で良くなる AI の設計](https://zenn.dev/y8dectir/articles/61e0756987b143) | y8dectir | `presentation.md` |

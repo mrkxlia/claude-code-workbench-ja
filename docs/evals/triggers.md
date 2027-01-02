@@ -30,8 +30,17 @@
 | task-pipeline | should | 新サービスの運用手順書を、調査から最終レビューまで工程を踏んで作って |
 | task-pipeline | should | 備品の貸し出しをアプリに変える件、来週の会議で部長に許可をもらうためのスライドを作って |
 | task-pipeline | should | 入館証の申請のしかたが4月から変わるので、他部署の人に協力をお願いする説明資料を作って |
+| task-pipeline | should | 社内の予約の仕組みを、市販の物にするか自作するか決めたい。両方を調べて、どちらがいいか根拠つきで教えて |
+| task-pipeline | should | 生成 AI の議事録ツールが今どうなっているのか、広く調べてまとめて |
+| task-pipeline | not | Python の最新の安定版はいくつ？ |
 | task-pipeline | not | README の誤字を1つ直して |
 | task-pipeline | not | ユーザー招待機能を要件から実装・テスト・レビューまで end-to-end で作って |
+| code-flow | should | 在庫一覧の画面に、品名で絞り込める検索欄を付けて |
+| code-flow | should | 申し込みボタンを2回押すと、同じ申し込みが2件入ってしまう。直して |
+| code-flow | should | ユーザー招待機能を要件から実装・テスト・レビューまで end-to-end で作って |
+| code-flow | not | README の誤字を1つ直して |
+| code-flow | not | この関数のユニットテストを書いて |
+| code-flow | not | 認証フローのシステム構成図を drawio で、要件承認を挟みながら作って |
 | storyline | should | 勉強会で話す内容をどの順番で話せばいいか整理して。スライドはまだ作らなくていい |
 | storyline | should | この提案メモを、1枚に1つずつ言いたいことを割り振った構成案にして。中身は後で自分で作る |
 | storyline | not | 備品の貸し出しをアプリに変える件、来週の会議で部長に許可をもらうためのスライドを作って |
