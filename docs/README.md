@@ -6,7 +6,6 @@
 |------|------|
 | [`lessons.md`](lessons.md) | 過去 PR から蒸留した「繰り返さない判断」。何かを作る前に読む |
 | [`skill-authoring.md`](skill-authoring.md) | スキルの書き方（公式ガイド準拠。frontmatter・分冊基準・CI の検査との対応） |
-| [`work-drafts.md`](work-drafts.md) | 依頼・報告・計画・提案の下書きで、いつも守らせる5行。Claude や Copilot の指示に貼って使う |
 | [`aidlc/`](aidlc/) | AI-DLC のいちばん簡単な使い方（図つき）。コードの機能開発をこのリポジトリと組み合わせるとき |
 | [`evals/`](evals/) | 主要スキル5件の期待挙動シナリオと発火ケース。走らせ方は [`evals/README.md`](evals/README.md) |
 | [`decisions/`](decisions/) | 日付つきの決定記録（下記） |
@@ -48,4 +47,4 @@
 | [2026-12-16-pickup](decisions/2026-12-16-pickup.md) | 中断から戻るための3行メモ pickup と先行事例との線引き |
 | [2026-12-16-aidlc-gate-hook-removal](decisions/2026-12-16-aidlc-gate-hook-removal.md) | AI-DLC の承認点に要約を促すフックを外し、AI-DLC のルールで足す形にした |
 | [2026-12-19-consistency-yagni](decisions/2026-12-19-consistency-yagni.md) | 全体の整合チェックと YAGNI での削除（古い監査表・移行案内・数の写し） |
-| [2026-12-26-bookmark-articles-to-skills](decisions/2026-12-26-bookmark-articles-to-skills.md) | 記事の学びを、いつも効く5行と設計書のひな形に入れた決定。スキルと題名の一覧を渡すフックは、試して外した（記事の照合用） |
+| [2026-12-26-bookmark-articles-to-skills](decisions/2026-12-26-bookmark-articles-to-skills.md) | 記事の学びのうち、設計書のひな形への3点だけを入れた決定。知識のスキル・題名を渡すフック・下書きの指示は、試して外した（比べ方と結果つき） |

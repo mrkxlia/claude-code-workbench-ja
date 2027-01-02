@@ -66,7 +66,7 @@ Claude Code をより快適に使うためのプラグイン・テンプレー�
 
 ## その他のディレクトリ
 
-- [`docs/`](docs/) — 決定記録・教訓・スキルの書き方・eval・AI-DLC の使い方・[仕事の下書きで守らせる5行](docs/work-drafts.md)
+- [`docs/`](docs/) — 決定記録・教訓・スキルの書き方・eval・AI-DLC の使い方
 
 Claude Code のテーマから外れるものは別リポジトリに分けています:
 [power-automate-azure-foundry](https://github.com/mrkxlia/power-automate-azure-foundry)（Power Automate から Azure AI Foundry の GPT を呼ぶサンプル）。
