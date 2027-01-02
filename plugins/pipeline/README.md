@@ -44,7 +44,7 @@ Claude Code のサブエージェント・スキル・フックを組み合わ�
   `.pptx` で出す。変えるときはその行を直すか「テンプレートを変えて」と頼む（プロジェクトの外のファイルなので、Claude Code が読み書きの許可を求めることがある）
 - アーキテクチャ図などは draw.io で作り、元の `.drawio` を残して PNG を貼る。draw.io 公式の [`drawio` プラグイン](https://github.com/jgraph/drawio-mcp)
   （AGPL-3.0。同梱していない）と draw.io のデスクトップ版を使う。無ければ図の場所を空けて進み、仕上げの画面で知らせる
-- 段階・立場・止まる場所の決まりは [`presentation.md`](skills/task-pipeline/references/presentation.md)
+- 段階・立場・止まる場所の決まりは [`presentation.md`](skills/task-pipeline/references/presentation.md)。スライドの文字・色・グラフの決まりは [`slide-look.md`](skills/task-pipeline/references/slide-look.md)
 
 > **コードの機能開発は [AI-DLC](https://github.com/awslabs/aidlc-workflows) か [obra/superpowers](https://github.com/obra/superpowers) を使ってください**
 > （計画・テスト・サブエージェント駆動の実装・レビューまで保守された形で持っているため）。pipeline はそれらが扱わない

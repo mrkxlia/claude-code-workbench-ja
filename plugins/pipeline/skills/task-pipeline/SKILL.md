@@ -17,6 +17,7 @@ argument-hint: "[依頼の説明]"
 スライド・説明資料・提案のように、**人に見せて、分かってもらうか動いてもらうための物**なら、下の Phase 1〜5 は使わず、
 [`references/presentation.md`](references/presentation.md) の段階で進める。質問は [`references/asking.md`](references/asking.md) の
 「人に見せる資料のとき」、レビュー役に渡す文は [`references/stances.md`](references/stances.md) を使う。始める前に3つとも読む。
+見た目の決まり [`references/slide-look.md`](references/slide-look.md) は、作る担当にパスを渡す。
 Phase 0・中断からの再開・オーケストレーターのルールはそのまま効く（止まる場所と status.md のひな形は presentation.md のほうを使う）。
 
 図・設計書・手順書・調査レポートは、下の流れで作る。どちらか迷ったら、読む人に何かしてほしいなら資料、正しく残すのが目的なら下の流れにする。
