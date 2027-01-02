@@ -121,7 +121,7 @@ LEARNINGS の候補とコミットの提案は最後の報告に書くだけに�
 
 ## 図は draw.io で作る
 
-アーキテクチャ図・構成図・処理の流れなど、箱と線の図に使う。表・グラフ・2〜3個の並びは、スライドの中で作る。
+スライドは1枚に1つの図で示す（[`slide-look.md`](slide-look.md) の「1枚に1つの図」）。その図を draw.io で作る。表とグラフはスライドの中で作る。
 `deliverable-builder` に、次をそのまま渡す:
 
 - draw.io 公式の `drawio` スキル（プラグインなら `drawio:drawio`）で、**ファイルに作る**。MCP の `create_diagram` は、図の中身を外のサーバーへ送るので使わない
@@ -134,7 +134,7 @@ LEARNINGS の候補とコミットの提案は最後の報告に書くだけに�
 | 無い物 | すること |
 |---|---|
 | draw.io のデスクトップ版（書き出せない） | `.drawio` は作る。スライドの場所に「【図】<ファイル名>」と置き、書き出して貼ってほしいと仕上げの画面に書く |
-| `drawio` スキル | 「【図】<何の図か>」と置いて進む。`/plugin marketplace add jgraph/drawio-mcp` → `/plugin install drawio@drawio` で入ることを、仕上げの画面に1行で書く |
+| `drawio` スキル | 流れや前後の比較など簡単な図は、スライドの図形で作る。構成図のように込み入った図は「【図】<何の図か>」と置いて進む。`/plugin marketplace add jgraph/drawio-mcp` → `/plugin install drawio@drawio` で入ることを、仕上げの画面に1行で書く |
 
 ## 会社の PowerPoint テンプレート
 
