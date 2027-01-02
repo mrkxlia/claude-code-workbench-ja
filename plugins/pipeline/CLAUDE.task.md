@@ -23,7 +23,7 @@
 | 設計ドキュメント・手順書 | `.md` | `deliverables/docs/` |
 | 調査レポート | `.md` | `deliverables/reports/` |
 | 設計書（要件定義・基本設計・詳細設計・DB設計） | `.md` | `deliverables/design/` |
-| スライド・説明資料 | `.html` | `deliverables/slides/` |
+| スライド・説明資料 | `.html`（PowerPoint のテンプレートを設定していれば、スライドは `.pptx`） | `deliverables/slides/` |
 
 ---
 
