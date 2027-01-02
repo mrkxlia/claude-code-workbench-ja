@@ -77,7 +77,7 @@ Claude Code のテーマから外れるものは別リポジトリに分けて�
 
 | 対象 | 参考元 | 扱い |
 |---|---|---|
-| [pipeline](plugins/pipeline/) | [How to Build a Software Factory with Claude Code（@sairahul1 氏）](https://x.com/sairahul1/status/2058832033628241931) | コンセプトをコード以外の成果物へ汎用化した独自実装 |
+| [pipeline](plugins/pipeline/) | [How to Build a Software Factory with Claude Code（@sairahul1 氏）](https://x.com/sairahul1/status/2058832033628241931) ほか。記事・発表・道具の一覧と謝辞は [pipeline の README](plugins/pipeline/README.md#ライセンス出典) | 考え方だけを使った独自実装。外の道具は同梱せず、入っていれば呼ぶ |
 | [cli-bridge](plugins/cli-bridge/) | [eddiearc/codex-delegator](https://github.com/eddiearc/codex-delegator)・[hamelsmu/claude-review-loop](https://github.com/hamelsmu/claude-review-loop)・[OpenAI Codex CLI ドキュメント](https://developers.openai.com/codex/) | コンセプトを参考にした独自実装 |
 | [agent-review-panel](plugins/agent-review-panel/) | [wan-huiyan/agent-review-panel](https://github.com/wan-huiyan/agent-review-panel)・[makinux/adversarial-panel](https://github.com/makinux/adversarial-panel) | コンセプトを参考にした独自実装 |
 | [learning-coach](plugins/learning-coach/) | 2026-08-11 に共有された Anthropic メンバーの「仕事の学習用プロンプト」 | 規範をスキル規約に載せ替えた独自実装 |

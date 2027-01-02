@@ -39,7 +39,7 @@ Claude Code のサブエージェント・スキル・フックを組み合わ�
 - 反対する役・漏れを探す役・出典や数字を確かめる役は、[cli-bridge](../cli-bridge/) の `codex-ask` があれば Codex が受け持つ
   （**資料の中身が Codex に送られる**。送りたくなければ CLAUDE.md に「資料を外部へ送らない」と書く）。無くても最後まで進み、「別のモデルでは見ていない」と表示する
 - 同じ重い指摘が2回続くか、段階ごとの回数の上限に届いたら、完成と言わずに残った指摘を見せて止まる
-- スライドは、作る前に全部の枚の下描き（番号・題・図のだいたいの形）を、話の流れの画面で一緒に見せる。「3枚目の図を棒に」のように言えば直る。見る回数は増えない
+- スライドは、作る前に全部の枚の下描き（番号・題・図のだいたいの形）を、話の流れの画面で一緒に見せる。「2枚目は表がいい」のように言えば直る。見る回数は増えない
 - 念入りでは、聞かれそうなことと答えを5つまで、話すメモに書く
 - 話の流れを見てから言いたいことが変わったら、前の版を残し、変わった項目に関わる枚だけを直す（見る回数は、戻りが無いときの数）
 - 会社の PowerPoint テンプレートを使える。最初のスライドで1回だけ場所を聞き、自分用の `~/.claude/CLAUDE.md` に1行で残す。次からは聞かずに使い、
@@ -283,7 +283,47 @@ GitHub [spec-kit](https://github.com/github/spec-kit)・Kiro・cc-sdd などは 
 
 ## ライセンス・出典
 
-[@sairahul1 氏の記事](https://x.com/sairahul1/status/2058832033628241931)のコンセプト（専門エージェントの連鎖・
-3チェックポイント・CLAUDE.md の育て方）に基づく独自実装です。リポジトリの [LICENSE](../../LICENSE)（MIT）に従います。
-Phase 2・3 の質問の手順（[`asking.md`](skills/task-pipeline/references/asking.md)）は
-[mattpocock/skills](https://github.com/mattpocock/skills) の `grilling`（MIT）の考え方を参考にしています。
+このプラグインは、リポジトリの [LICENSE](../../LICENSE)（MIT）に従います。
+次の記事・発表・道具から多くを学びました。公開してくださった皆さんに感謝します。
+
+- **考え方だけ** — 文章・図・プロンプト・コードは入れず、自分たちの言葉で書き直した物
+- **呼ぶだけ** — 同梱も導入もせず、使う人が別に入れていれば呼ぶ物。使うときは、それぞれのライセンスに従ってください
+
+### 道具・スキル
+
+ライセンスは、特に書いた物を除き 2027-01-02 に元のページで確かめました。
+
+| 名前 | 作った人 | 使い方 | 使った所 | ライセンス |
+|---|---|---|---|---|
+| [mattpocock/skills](https://github.com/mattpocock/skills) の `grilling` | Matt Pocock | 考え方だけ | `asking.md` | MIT, Copyright (c) 2026 Matt Pocock |
+| [AI-DLC](https://github.com/awslabs/aidlc-workflows) | awslabs | 考え方だけ | `presentation.md`・`asking.md` | MIT-0 |
+| [naruhodo](https://github.com/nobunosuke/naruhodo) | nobunosuke | 考え方だけ | `slide-look.md`・`gate-summary` | MIT, Copyright (c) 2026 nobunosuke |
+| [draw.io 公式の drawio プラグイン](https://github.com/jgraph/drawio-mcp) | jgraph | 呼ぶだけ | `presentation.md` | AGPL-3.0-only |
+| [review-wizard](https://zenn.dev/uehaj/articles/claude-code-review-wizard-plugin) | uehaj | 呼ぶだけ | `gate-summary` | MIT |
+| [nihongo](https://github.com/AnIT012/nihongo) | AnIT012 | 呼ぶだけ | `wording.md` | MIT, Copyright (c) 2026 AnIT012 |
+| [japanese-tech-writing](https://gist.github.com/k16shikano/fd287c3133457c4fd8f5601d34aa817d) | k16shikano | 呼ぶだけ。推測の扱いは考え方も | `wording.md` | Unlicense と記載（全文は未確認） |
+| [Spec-Driven Presentation Maker](https://github.com/aws-samples/sample-spec-driven-presentation-maker) | aws-samples | 呼ぶだけ | `presentation.md` | MIT-0（NOTICE あり） |
+
+### 記事・発表・本（どれも考え方だけ）
+
+再利用の許可は見つからなかったので、文章や図は使っていません。
+
+| 名前 | 作った人 | 使った所 |
+|---|---|---|
+| [How to Build a Software Factory with Claude Code](https://x.com/sairahul1/status/2058832033628241931) | @sairahul1 | `task-pipeline`（専門エージェントの連鎖・3つの承認点・CLAUDE.md の育て方） |
+| [Sonnet で成果を出す設計と実践](https://speakerdeck.com/kintotechdev/sonnet-de-seika-o-dasu-sekkei-to-jissen) | KINTO テクノロジーズ | `task-pipeline` |
+| [質問に詰まったら分ける](https://tech.algomatic.jp/entry/2026/08/31/185832) | Algomatic | `asking.md` |
+| [資料のストーリーライン](https://note.com/yusuke_motoyama/n/n512eaf54cbb9) | yusuke_motoyama | `presentation.md`・`asking.md` |
+| [説明の型](https://x.com/fujikururi/status/2138808550512320698) | @fujikururi | `storyline` |
+| [AI で資料を作る記事](https://x.com/uchita_success/status/2138942834027982963) | @uchita_success | `slide-look.md`・`stances.md`・`presentation.md`・`gate-summary` |
+| [スライド作りのプロンプトの記事](https://x.com/uchita_success/status/2138255043925327944) | @uchita_success | `storyline`・`presentation.md`・`gate-summary` |
+| [Claude っぽいスライドを避ける](https://qiita.com/nuco_d/items/b279477cbcdbe5921abd) | nuco_d | `presentation.md`・`slide-look.md` |
+| [学術情報デザインの本](https://web.cshe.nagoya-u.ac.jp/publication/handbook/img/design_fundation.pdf) | 名古屋大学 | `slide-look.md` |
+| AI で失敗しがちな HTML（[投稿](https://x.com/clockmaker/status/2129126392529084729)・[発表資料](https://speakerdeck.com/clockmaker/261205-ai-slop)） | clockmaker | `slide-look.md` |
+| 目が滑る AI の文章（[投稿](https://x.com/koder_dev/status/2132053667423605107)・[記事](https://developers.freee.co.jp/entry/freee-qa-advent-calendar2026-day9)） | @koder_dev・freee | `wording.md` |
+| Copilot で認知負荷を減らす（[投稿](https://x.com/yuyanz_/status/2130293143606325478)・[記事](https://qiita.com/yuyanz/items/c6b957ed738457b2057e)） | yuyanz | `wording.md`・`wording_diff.py` |
+| Copilot が作る HTML の工夫（[投稿](https://x.com/yuyanz_/status/2129484654029980084)・[記事](https://qiita.com/yuyanz/items/8072ab2500b0eef8d3d9)） | yuyanz | `research.md` |
+| 報連相のメモ（[投稿](https://x.com/ysk_motoyama/status/1976611538544058845)・[記事](https://note.com/yusuke_motoyama/n/n6b0d5a36a93e)） | yusuke_motoyama | `research.md` |
+| [Opus 5.6 の使い方](https://claude.dev/blog/getting-the-most-out-of-opus-5-6/) | Anthropic | `research.md` |
+| [Claude Code の使い方の見直し](https://claude.dev/blog/rethinking-claude-code-best-practices/) | Anthropic | 各スキルの強い言い方の点検 |
+| [自分で良くなる AI の設計](https://zenn.dev/y8dectir/articles/61e0756987b143) | y8dectir | `presentation.md` |
