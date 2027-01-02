@@ -62,12 +62,12 @@ frontmatter（name / description）から、成果物作成に使えそうなス
 
 ## Step 5: エージェントの配置（成果物モード）
 
-コピーするのは次の**6ファイル**:
+コピーするのは次の**7ファイル**:
 `researcher` / `requirements-writer` / `brief-writer` / `deliverable-builder` / `final-reviewer` /
-`design-doc-checker`。
+`design-doc-checker` / `stance-reviewer`。
 
 `design-doc-checker` は設計書（要件定義・基本設計・詳細設計・DB設計・図表）を作る予定が無ければ
-省いてよい。省いた場合は CLAUDE.md のエージェント表からも該当行を削る。
+省いてよい。`stance-reviewer` も、スライド・説明資料を作る予定が無ければ省いてよい。省いた場合は CLAUDE.md のエージェント表からも該当行を削る。
 
 `deliverable-builder.md` の「担当範囲」セクションの箇条書きを、
 **Step 3 で承認済みの出力ディレクトリ**で書き換える。
@@ -78,9 +78,9 @@ CLAUDE.md の「成果物の種類と出力先」とビルダーの担当範囲�
 
 ## Step 6: スキル・フックの配置（成果物モード）
 
-### スキル（4つ）
+### スキル（5つ）
 
-`task-pipeline/`・`gate-summary/`・`past-patterns/`・`notes/`。
+`task-pipeline/`・`storyline/`・`gate-summary/`・`past-patterns/`・`notes/`。
 
 ### フック（5本）
 
@@ -114,8 +114,8 @@ CLAUDE.md の「成果物の種類と出力先」・deliverable-builder の「�
 ## Step 7: 検証チェックリスト（成果物モード固有分）
 
 ```
-- [ ] .claude/agents/ にエージェント定義6ファイルがある（design-doc-checker を省いた場合は5）
-- [ ] .claude/skills/ に task-pipeline / gate-summary / past-patterns / notes がある
+- [ ] .claude/agents/ にエージェント定義7ファイルがある（design-doc-checker・stance-reviewer を省いた場合はその分少ない）
+- [ ] .claude/skills/ に task-pipeline / storyline / gate-summary / past-patterns / notes がある
 - [ ] block-secrets-commit.sh / guard-deliverable-writes.sh / guard-builder-paths.sh / inject-spec-summary.sh / spec-sync-reminder.sh に実行権限がある
 - [ ] settings.json の PreToolUse に Bash（block-secrets）と Edit|Write（guard-deliverable）のエントリがある
 - [ ] settings.json の SessionStart / SubagentStart に inject-spec-summary のエントリがある

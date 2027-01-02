@@ -41,7 +41,7 @@ Phase 4  🛑 提案の提示と承認 → 適用 → 記録
 
 1. **`docs/task-pipeline/LEARNINGS.md`** — 未昇格エントリ（`- [ ]`）の一覧
 2. **`docs/task-pipeline/*/implementation-notes.md`** — Gotchas / Deviations / Deferred のエントリ
-3. **`docs/task-pipeline/*/status.md`** — 差し戻しカウンタ（`差し戻し 2/3` 以上は要注意工程）と
+3. **`docs/task-pipeline/*/status.md`** — 差し戻しカウンタ（`差し戻し 2/3` 以上は要注意工程。人に見せる資料は `レビュー 3/5`・`2/3` 以上）と
    チェックポイントの承認日（修正指示の往復が多かった機能の特定）
 4. **会話履歴**（あれば）— `~/.claude/projects/` 配下の、このプロジェクトに対応する
    ディレクトリ（プロジェクトの絶対パスの `/` を `-` に置換した名前）の `*.jsonl`。

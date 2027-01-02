@@ -28,8 +28,14 @@
 | past-patterns | not | 新サービスの運用手順書を、調査から最終レビューまで工程を踏んで作って |
 | task-pipeline | should | 認証フローのシステム構成図を drawio で、要件承認を挟みながら作って |
 | task-pipeline | should | 新サービスの運用手順書を、調査から最終レビューまで工程を踏んで作って |
+| task-pipeline | should | 備品の貸し出しをアプリに変える件、来週の会議で部長に許可をもらうためのスライドを作って |
+| task-pipeline | should | 入館証の申請のしかたが4月から変わるので、他部署の人に協力をお願いする説明資料を作って |
 | task-pipeline | not | README の誤字を1つ直して |
 | task-pipeline | not | ユーザー招待機能を要件から実装・テスト・レビューまで end-to-end で作って |
+| storyline | should | 勉強会で話す内容をどの順番で話せばいいか整理して。スライドはまだ作らなくていい |
+| storyline | should | この提案メモを、1枚に1つずつ言いたいことを割り振った構成案にして。中身は後で自分で作る |
+| storyline | not | 備品の貸し出しをアプリに変える件、来週の会議で部長に許可をもらうためのスライドを作って |
+| storyline | not | 通知バッチの基本設計書の章立てを決めて書いて |
 | manual-write | should | DB のメジャーバージョンアップの作業手順書を書きたい。途中で失敗しても途中から再開できる形にして |
 | manual-write | should | 経費精算システムの申請のしかたを、新入社員向けのマニュアルにまとめて |
 | manual-write | should | DB レプリケーション遅延のアラートが鳴ったときの runbook を用意したい |

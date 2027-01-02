@@ -20,6 +20,27 @@ Claude Code のサブエージェント・スキル・フックを組み合わ�
 セッションが切れても `/task-pipeline 再開 <slug>` で続きから再開できます。いまどのフェーズで、何があなたの承認を待っているかは
 [task-band](../task-band/) を入れるとプロンプトの上に1行で出ます。
 
+### 人に見せる資料（スライド・説明資料・提案）
+
+同じ `/task-pipeline` に頼むと、図や設計書とは別の段階で進みます。最初のすり合わせと話の流れに手をかけ、
+**AI のレビューを通った物だけ**を見せます。見せる画面は、決めることが1つだけです。
+
+```
+1 すり合わせ → 2a 話の流れ → 2b 見本 → 3 材料（数字と出典） → 4 全体 → 5 仕上げ
+```
+
+| 深さ（読む人から AI が選ぶ。変えられる） | 読む人 | 質問の上限 | あなたが見る回数 |
+|---|---|---|---|
+| 軽い | 一緒に進める人・自分 | 4問 | 2回 |
+| 標準 | 頼む相手・あとから読む人 | 8問 | 2回 |
+| 念入り | 決める人 | 12問 | 4回 |
+
+- 分からないことは止まらずに【仮】で進み、どの項目をどう扱ったかを1枚のまとめに残す
+- 反対する役・漏れを探す役・出典や数字を確かめる役は、[cli-bridge](../cli-bridge/) の `codex-ask` があれば Codex が受け持つ
+  （**資料の中身が Codex に送られる**。送りたくなければ CLAUDE.md に「資料を外部へ送らない」と書く）。無くても最後まで進み、「別のモデルでは見ていない」と表示する
+- 同じ重い指摘が2回続くか、段階ごとの回数の上限に届いたら、完成と言わずに残った指摘を見せて止まる
+- 段階・立場・止まる場所の決まりは [`presentation.md`](skills/task-pipeline/references/presentation.md)
+
 > **コードの機能開発は [AI-DLC](https://github.com/awslabs/aidlc-workflows) か [obra/superpowers](https://github.com/obra/superpowers) を使ってください**
 > （計画・テスト・サブエージェント駆動の実装・レビューまで保守された形で持っているため）。pipeline はそれらが扱わない
 > 設計書・手順書・図に絞り、過去の設計書からの型の提案と Word・Excel での納品で差をつけます。
@@ -39,13 +60,15 @@ Claude Code のサブエージェント・スキル・フックを組み合わ�
 | `final-reviewer` | 成果物を要件・ブリーフと突き合わせ、ギャップを Critical / Important / Minor で報告する（read-only） |
 | `design-doc-checker` | 設計書のフェーズ間の矛盾・用語ゆれ・実コードとの乖離を検査する（read-only・design-docs 用） |
 | `fresh-verifier` | 作業の経緯を知らないまま、完了条件を満たさない理由を探す（read-only・verify-fresh 用） |
+| `stance-reviewer` | 人に見せる資料を、渡された立場（読む人・反対する役・初めて読む人など）から読み、重い指摘と軽い指摘に分ける（read-only・人に見せる資料用） |
 | `manual-checker` | マニュアルを8群の検査項目（種類・構成・ステップ・安全と回復・語彙・論理・ライフサイクル・形式別）で検査し、場所と直し方つきで報告する（read-only・manual-write / manual-check 用） |
 
 ## スキル
 
 | スキル | 使いどころ |
 |---|---|
-| `/task-pipeline <依頼>` | 成果物を5工程で作る（入口） |
+| `/task-pipeline <依頼>` | 成果物を5工程で作る。スライドや説明資料は専用の段階で作る（入口） |
+| `/storyline [資料の説明]` | スライドや説明資料の話の流れ（1枚1主張と根拠）だけを、読む人が知りたい順に作る |
 | `/design-docs [フェーズ] [対象]` | 要件定義・基本設計・詳細設計・DB設計・図表を、フェーズごとに固定した章立てで書く |
 | `/manual-write [作りたいマニュアル]` | 業務マニュアル・手順書・runbook・操作マニュアル・チェックリストを、種類と形式を決めて出典つきの原則で書く |
 | `/manual-check [パス] [改訂 内容]` | 既存のマニュアルを manual-checker で検査し、選んだ指摘を直して再検査する／変更を反映する |
@@ -105,9 +128,10 @@ pipeline/
 ├── README.md
 ├── CLAUDE.task.md                           # コピーして使う CLAUDE.md サンプル（出力先・利用可能なスキル・表記規約）
 ├── .claude-plugin/plugin.json
-├── agents/                                  # 8種（researcher / requirements-writer / brief-writer / deliverable-builder / final-reviewer / design-doc-checker / manual-checker / fresh-verifier）
+├── agents/                                  # 上の「専門エージェント」の9種
 ├── skills/
-│   ├── task-pipeline/{SKILL.md,references/} # オーケストレーター（5工程）。質問の手順は asking.md
+│   ├── task-pipeline/{SKILL.md,references/} # オーケストレーター（5工程）。質問の手順は asking.md、人に見せる資料は presentation.md と stances.md
+│   ├── storyline/SKILL.md                   # 話の流れを作る
 │   ├── gate-summary/SKILL.md                # 承認点の要約と選択肢
 │   ├── past-patterns/SKILL.md               # 過去の設計書から型を提案・索引の更新
 │   ├── design-docs/{SKILL.md,references/}   # 設計書の章立て（templates.md / consistency.md）
