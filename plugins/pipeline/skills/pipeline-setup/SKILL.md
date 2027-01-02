@@ -22,7 +22,7 @@ disable-model-invocation: true
 
 ## 導入するもの
 
-`/task-pipeline`（5エージェント）— 図・ドキュメント・レポート・設計書などコード以外の成果物を作るパイプライン。
+`/task-pipeline` — 図・ドキュメント・レポート・設計書・スライドなどコード以外の成果物を作るパイプライン。
 解析項目・配置ファイル・チェックリストの詳細は別冊 [`references/deliverable-mode.md`](references/deliverable-mode.md)
 を該当 Step で必ず参照する。
 
@@ -231,7 +231,7 @@ Step 3 の「空リポの初期ヒアリング」で聞いた初期仕様・受�
 ## Step 5: エージェントの配置と担当範囲の差し替え
 
 1. `mkdir -p .claude/agents` して、**別冊の「Step 5」節に列挙されたエージェント**を
-   `$SRC/agents/` からコピーする（6ファイル・設計書を作らないなら5）
+   `$SRC/agents/` からコピーする（省いてよい物も別冊のとおり）
 2. ビルダーの「担当範囲」セクションを、**Step 3 で承認済みのデータ**（出力ディレクトリ）で
    書き換える。詳細・注意点（implementation-notes 行の保持等）は別冊参照
 3. **同じ値で、ビルダーの frontmatter の `guard-builder-paths.sh` の第1引数も書き換える**
