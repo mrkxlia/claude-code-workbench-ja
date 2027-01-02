@@ -49,3 +49,4 @@
 | [2026-12-19-consistency-yagni](decisions/2026-12-19-consistency-yagni.md) | 全体の整合チェックと YAGNI での削除（古い監査表・移行案内・数の写し） |
 | [2027-01-02-presentation-flow](decisions/2027-01-02-presentation-flow.md) | pipeline に、人に見せる資料（スライド・説明資料）を作る流れを足した決定と、動かした結果 |
 | [2027-01-02-slide-sketch](decisions/2027-01-02-slide-sketch.md) | スライドを作る前に全部の枚の下描きを見せる決定と、図の選び方・想定質問など |
+| [2027-01-02-wording-and-look](decisions/2027-01-02-wording-and-look.md) | 人に見せる資料に、仕上げの文直し・見た目の決まり・前の直しの使い回しを足した決定と、記事・道具の扱い |

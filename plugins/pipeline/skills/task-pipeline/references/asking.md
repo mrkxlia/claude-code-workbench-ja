@@ -1,6 +1,6 @@
 # 人に聞くときの手順（Phase 2・3 の writer 起動前、人に見せる資料の段階1）
 
-聞き方は [mattpocock/skills](https://github.com/mattpocock/skills) の `grilling`（MIT）の考え方を、
+聞き方は [mattpocock/skills](https://github.com/mattpocock/skills) の `grilling`（MIT、Copyright (c) 2026 Matt Pocock。全文は [LICENSE](https://github.com/mattpocock/skills/blob/main/LICENSE)）の考え方を、
 `AskUserQuestion` で答えを待つ形に載せ替えたもの。本文だけで聞くと Auto Mode では返事を待たずに
 先へ進むため、聞くときは `AskUserQuestion` を使う（使えない環境では本文で聞いて返事を待つ）。
 
